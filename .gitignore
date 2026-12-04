@@ -1,0 +1,14 @@
+# Зависимости и сборка
+node_modules/
+dist/
+main.js
+
+# Локальные данные плагина и хранилища
+data.json
+.obsidian/
+
+# Секреты и мусор
+.env
+*.log
+.DS_Store
+Thumbs.db
