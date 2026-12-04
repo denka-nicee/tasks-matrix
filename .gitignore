@@ -2,6 +2,7 @@
 node_modules/
 dist/
 main.js
+*.map
 
 # Локальные данные плагина и хранилища
 data.json

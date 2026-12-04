@@ -6,7 +6,19 @@
 
 ## Статус
 
-Только структура: код ещё не написан.
+Каркас на официальном шаблоне `obsidian-sample-plugin`; реализация не начата.
+
+## Быстрый старт
+
+```sh
+npm install
+npm run dev     # сборка main.js в watch-режиме
+npm run build   # прод-сборка + tsc
+npm run lint    # eslint + eslint-plugin-obsidianmd
+```
+
+Для запуска скопируйте `main.js`, `manifest.json`, `styles.css` в
+`<vault>/.obsidian/plugins/task-matrix/` отдельного dev-хранилища и включите плагин.
 
 ## Структура
 
