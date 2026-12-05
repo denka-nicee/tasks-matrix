@@ -425,4 +425,30 @@ describe('вид — состояние и «+» в форме (FR-11, FR-16)', 
 		expect(openFile).toHaveBeenCalledTimes(1);
 		expect(openFile.mock.calls[0]?.[1]).toEqual({ eState: { line: 3 } });
 	});
+
+	it('меню «Источник» тоже открывает пункт на строке (D13)', async () => {
+		const { app } = createApp();
+		const openFile = vi.fn().mockResolvedValue(undefined);
+		(app.workspace as unknown as { getLeaf: () => unknown }).getLeaf = () => ({ openFile });
+		const listTask: Task = {
+			...task,
+			id: 'list:Tasks/Work/L.md#5',
+			source: 'list',
+			filePath: 'Tasks/Work/L.md',
+			line: 5,
+			itemId: 'tm-87654321',
+		};
+		const { view } = await openView(app, undefined, listTask);
+
+		(view.contentEl.querySelector('.task-matrix-button-menu') as HTMLButtonElement).click();
+		const sourceItem = view.contentEl.querySelector(
+			'.task-matrix-menu [data-action="onOpenSource"]',
+		) as HTMLButtonElement;
+		expect(sourceItem).not.toBeNull();
+		sourceItem.click();
+		await flush();
+
+		expect(openFile).toHaveBeenCalledTimes(1);
+		expect(openFile.mock.calls[0]?.[1]).toEqual({ eState: { line: 5 } });
+	});
 });

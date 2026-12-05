@@ -264,8 +264,8 @@ export class TaskMatrixView extends ItemView {
 
 	private menuActions(): TaskMenuActions {
 		return {
-			onOpenLink: (task) => this.openFile(task.linkPath ?? task.filePath),
-			onOpenSource: (task) => this.openFile(task.filePath),
+			onOpenLink: (task) => this.openTaskTarget(task),
+			onOpenSource: (task) => this.openFile(task.filePath, task.line),
 			onEdit: (task) => this.openEditForm(task),
 			onSetPriority: (task, priority) => this.setPriority(task, priority),
 			onSetQuadrant: (task, quadrant) => this.setQuadrant(task, quadrant),

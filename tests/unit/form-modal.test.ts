@@ -5,7 +5,7 @@
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { App } from 'obsidian';
+import { App, Modal } from 'obsidian';
 
 import { openTaskForm } from '../../src/ui/task-form.js';
 import { openEditForm } from '../../src/ui/edit-form.js';
@@ -33,6 +33,7 @@ const task: Task = {
 describe('модальные формы (D15)', () => {
 	it('openTaskForm рендерит форму в модальном контейнере', () => {
 		const app = new App();
+		const openSpy = vi.spyOn(Modal.prototype, 'open');
 		openTaskForm({
 			app,
 			settings: structuredClone(DEFAULT_SETTINGS),
@@ -41,21 +42,26 @@ describe('модальные формы (D15)', () => {
 			onSubmit: vi.fn(),
 		});
 
+		expect(openSpy).toHaveBeenCalledTimes(1);
 		const form = document.querySelector('.task-matrix-form') as HTMLFormElement | null;
 		expect(form).not.toBeNull();
 		expect(form?.isConnected).toBe(true);
+		openSpy.mockRestore();
 	});
 
 	it('openEditForm рендерит форму правки', () => {
 		const app = new App();
+		const openSpy = vi.spyOn(Modal.prototype, 'open');
 		openEditForm({
 			app,
 			settings: structuredClone(DEFAULT_SETTINGS),
 			task,
 		});
 
+		expect(openSpy).toHaveBeenCalledTimes(1);
 		const form = document.querySelector('.task-matrix-edit-form') as HTMLFormElement | null;
 		expect(form).not.toBeNull();
 		expect(form?.isConnected).toBe(true);
+		openSpy.mockRestore();
 	});
 });
