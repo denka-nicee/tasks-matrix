@@ -18,7 +18,7 @@
  * `vault.modify` с добавлением пункта в тело файла.
  */
 
-import { App, Notice, TFile } from 'obsidian';
+import { App, Modal, Notice, TFile } from 'obsidian';
 
 import { createEl } from '../view/render.js';
 import { promptText } from './prompt.js';
@@ -713,21 +713,14 @@ async function writeListItem(
  * (тесты), форма рендерится напрямую в `document.body`.
  */
 export function openTaskForm(options: TaskFormOptions): void {
-	const ModalCtor = (window as unknown as { Modal?: new (app: App) => { contentEl: HTMLElement; open(): void; close(): void } }).Modal;
 	const container = document.createElement('div');
 	document.body.appendChild(container);
 	const controller = renderTaskForm(container, options);
-	if (ModalCtor) {
-		const modal = new ModalCtor(options.app);
-		modal.contentEl.appendChild(controller.element);
-		modal.open();
-		controller.close = () => {
-			modal.close();
-			container.remove();
-		};
-	} else {
-		controller.close = () => {
-			container.remove();
-		};
-	}
+	const modal = new Modal(options.app);
+	modal.contentEl.appendChild(controller.element);
+	modal.open();
+	controller.close = () => {
+		modal.close();
+		container.remove();
+	};
 }

@@ -14,7 +14,7 @@
  *   параметрами делегирована `writeNote`/`writeListItem`.
  */
 
-import { App, Notice, TFile } from 'obsidian';
+import { App, Modal, Notice, TFile } from 'obsidian';
 
 import { createEl } from '../view/render.js';
 import { t, type I18nKey } from '../i18n/index.js';
@@ -553,29 +553,14 @@ export function renderEditForm(
  * (тесты), форма рендерится напрямую в `document.body`.
  */
 export function openEditForm(options: EditFormOptions): void {
-	const ModalCtor = (
-		window as unknown as {
-			Modal?: new (app: App) => {
-				contentEl: HTMLElement;
-				open(): void;
-				close(): void;
-			};
-		}
-	).Modal;
 	const container = document.createElement('div');
 	document.body.appendChild(container);
 	const controller = renderEditForm(container, options);
-	if (ModalCtor) {
-		const modal = new ModalCtor(options.app);
-		modal.contentEl.appendChild(controller.element);
-		modal.open();
-		controller.close = () => {
-			modal.close();
-			container.remove();
-		};
-	} else {
-		controller.close = () => {
-			container.remove();
-		};
-	}
+	const modal = new Modal(options.app);
+	modal.contentEl.appendChild(controller.element);
+	modal.open();
+	controller.close = () => {
+		modal.close();
+		container.remove();
+	};
 }

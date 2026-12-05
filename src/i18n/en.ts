@@ -67,6 +67,7 @@ export const en = {
 	'notice.conflict': 'File "{name}" changed externally; changes discarded.',
 	'notice.error': 'Error saving file.',
 	'notice.language-changed': 'Command names will update after Obsidian restarts.',
+	'notice.make-task-list': 'File "{name}" is a list and cannot be converted to a task.',
 
 	// Dashboard panel / card (§7.8, FR-11…FR-13)
 	'panel.toggle.quadrants': 'Quadrants',

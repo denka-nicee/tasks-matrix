@@ -134,7 +134,7 @@ export class TaskMatrixView extends ItemView {
 			},
 			cardActions: {
 				onToggle: (task) => void this.toggleStatus(task),
-				onOpenLink: (task) => void this.openFile(task.linkPath ?? task.filePath),
+				onOpenLink: (task) => void this.openTaskTarget(task),
 				onOpenSource: (task) => void this.openFile(task.filePath, task.line),
 				onMenu: (task, anchor) => this.openMenu(task, anchor),
 				onHover: (task, card) => this.loadDescription(task, card),
@@ -145,7 +145,7 @@ export class TaskMatrixView extends ItemView {
 						this.store.invalidateAll();
 						this.refresh();
 					},
-					onOpenLink: (task) => void this.openFile(task.linkPath ?? task.filePath),
+					onOpenLink: (task) => void this.openTaskTarget(task),
 					onOpenSource: (task) => void this.openFile(task.filePath, task.line),
 				});
 			},
@@ -224,6 +224,15 @@ export class TaskMatrixView extends ItemView {
 			return;
 		}
 		await this.applyChanges(task, { quadrant });
+	}
+
+	/** Открывает связанную заметку или источник; для пункта списка — на строке. */
+	private async openTaskTarget(task: Task): Promise<void> {
+		if (task.linkPath) {
+			await this.openFile(task.linkPath);
+			return;
+		}
+		await this.openFile(task.filePath, task.line);
 	}
 
 	/** Открывает файл; для пункта списка — сразу на нужной строке (FR-13). */

@@ -67,6 +67,7 @@ export const ru = {
 	'notice.conflict': 'Файл "{name}" изменён извне; изменения отменены.',
 	'notice.error': 'Ошибка сохранения файла.',
 	'notice.language-changed': 'Названия команд обновятся после перезапуска Obsidian.',
+	'notice.make-task-list': 'Файл "{name}" — список (type: list), его нельзя сделать задачей.',
 
 	// Dashboard panel / card (§7.8, FR-11…FR-13)
 	'panel.toggle.quadrants': 'Квадранты',

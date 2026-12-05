@@ -16,6 +16,7 @@ import { App, Notice, TFile } from 'obsidian';
 
 import { writeNote, type TaskFields } from '../data/write-note.js';
 import type { TaskMatrixSettings } from '../model/types.js';
+import { t } from '../i18n/index.js';
 
 export interface MakeTaskOptions {
 	/** Домен задачи: имя папки-домена или 'inbox'. */
@@ -81,9 +82,7 @@ export async function makeTask(
 
 	// type: list — отказ, тело не трогаем (§7.10, FR-18).
 	if (frontmatter.type === 'list') {
-		new Notice(
-			`File "${fileNameOf(file.path)}" is a list (type: list) and cannot be converted to a task.`,
-		);
+		new Notice(t('notice.make-task-list', { name: fileNameOf(file.path) }));
 		return;
 	}
 

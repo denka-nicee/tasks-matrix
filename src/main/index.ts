@@ -26,7 +26,8 @@ import {
 	ensureDomainFolder,
 } from '../data/domains-ops.js';
 import { addDictionaryEntry } from '../settings/dictionaries.js';
-import { resolveLocale, setLocale, t } from '../i18n/index.js';
+import { t } from '../i18n/index.js';
+import { applyLocale } from '../settings/settings-page.js';
 import { openDashboard } from '../commands/open-dashboard.js';
 import { makeTask } from '../commands/make-task.js';
 import { openFieldReference } from '../commands/open-field-reference.js';
@@ -45,7 +46,9 @@ export default class TaskMatrixPlugin extends Plugin {
 		this.settings = await loadSettings(this);
 		this.store = new TaskStore();
 
-		setLocale(resolveLocale(() => navigator.language, this.settings.locale));
+		// Язык инициализируется через общий путь настроек, чтобы последующая
+		// смена языка показывала Notice (§7.11).
+		applyLocale(this.settings);
 
 		this.registerView('task-matrix-view', (leaf) => {
 			return new TaskMatrixView(leaf, this.settings, this.store, () => {

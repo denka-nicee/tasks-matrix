@@ -197,6 +197,37 @@ export class Notice {
 	}
 }
 
+/**
+ * Runtime stand-in for Obsidian's modal. `open()` attaches the content to the
+ * document so tests can query rendered forms; `close()` detaches it.
+ */
+export class Modal {
+	app: App;
+	contentEl: HTMLElement = document.createElement('div');
+	containerEl: HTMLElement = document.createElement('div');
+	titleEl: HTMLElement = document.createElement('div');
+
+	constructor(app: App) {
+		this.app = app;
+	}
+
+	open(): void {
+		document.body.appendChild(this.contentEl);
+	}
+
+	close(): void {
+		this.contentEl.remove();
+	}
+
+	onOpen(): void {
+		// no-op
+	}
+
+	onClose(): void {
+		// no-op
+	}
+}
+
 export class TAbstractFile {
 	readonly parent: TFolder | null;
 	readonly path: string;
