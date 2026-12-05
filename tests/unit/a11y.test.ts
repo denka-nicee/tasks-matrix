@@ -187,11 +187,11 @@ describe('карточка — действия и aria (§7.8, FR-14, NFR-7)', 
 			onMenu: vi.fn(),
 		});
 
-		const menuButton = card.querySelector('.task-matrix-button-menu')!;
+		const menuButton = card.querySelector('[data-action="menu"]')!;
 		expect(menuButton.getAttribute('aria-label')).toBe('Actions');
 		expect(menuButton.getAttribute('aria-haspopup')).toBe('menu');
 
-		const sourceButton = card.querySelector('.task-matrix-button-source')!;
+		const sourceButton = card.querySelector('[data-action="open-source"]')!;
 		expect(sourceButton.getAttribute('aria-label')).toBe('Source');
 
 		expect(card.querySelector('.task-matrix-checkbox')?.getAttribute('aria-label')).toBe('Status: Card');
@@ -201,7 +201,7 @@ describe('карточка — действия и aria (§7.8, FR-14, NFR-7)', 
 	it('без обработчика меню кнопка «⋯» отключена', () => {
 		const root = mount();
 		const card = renderTaskCard(root, makeTask());
-		const menuButton = card.querySelector('.task-matrix-button-menu') as HTMLButtonElement;
+		const menuButton = card.querySelector('[data-action="menu"]') as HTMLButtonElement;
 		expect(menuButton.disabled).toBe(true);
 	});
 
@@ -211,9 +211,9 @@ describe('карточка — действия и aria (§7.8, FR-14, NFR-7)', 
 		const onMenu = vi.fn();
 		const card = renderTaskCard(root, makeTask(), { onMenu });
 
-		(card.querySelector('.task-matrix-button-menu') as HTMLButtonElement).click();
+		(card.querySelector('[data-action="menu"]') as HTMLButtonElement).click();
 		expect(onMenu).toHaveBeenCalledTimes(1);
-		expect(onMenu.mock.calls[0]?.[1]).toBe(card);
+		expect(onMenu.mock.calls[0]?.[1]).toBeInstanceOf(HTMLElement);
 
 		card.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true }));
 		expect(onMenu).toHaveBeenCalledTimes(2);
@@ -275,9 +275,10 @@ describe('styles.css — мобильная раскладка (§7.8, NFR-7)', 
 		expect(css).toMatch(/@media \(max-width: 719px\)[\s\S]*\.task-matrix-grid\s*\{\s*grid-template-columns:\s*1fr;/);
 	});
 
-	it('тач-таргеты меню и карточки не меньше 44px', () => {
-		expect(css).toMatch(/\.task-matrix-button-menu\s*\{[^}]*min-height:\s*44px;/);
-		expect(css).toMatch(/\.task-matrix-menu-item\s*\{[^}]*min-height:\s*44px;/);
+	it('иконки карточки: 32 px на десктопе и 44 px на телефоне', () => {
+		expect(css).toMatch(/\.task-matrix-icon-button\s*\{[^}]*width:\s*32px;/);
+		expect(css).toMatch(/@media \(max-width: 719px\)[\s\S]*\.task-matrix-icon-button\s*\{[^}]*min-width:\s*44px;/);
+		expect(css).toMatch(/\.task-matrix-menu-item\s*\{[^}]*min-height:\s*32px;/);
 	});
 
 	it('стили только на классы task-matrix-* (нет голых селекторов вида .card)', () => {

@@ -125,9 +125,9 @@ describe('вид — действия сохраняются в файл (T019)'
 		const { app, writes } = createApp();
 		const { view } = await openView(app);
 
-		const menuButton = view.contentEl.querySelector('.task-matrix-button-menu') as HTMLButtonElement;
+		const menuButton = view.contentEl.querySelector('[data-action="menu"]') as HTMLButtonElement;
 		menuButton.click();
-		const select = view.contentEl.querySelector(
+		const select = document.querySelector(
 			'.task-matrix-menu select[data-action="set-priority"]',
 		) as HTMLSelectElement;
 		expect(select).not.toBeNull();
@@ -144,8 +144,8 @@ describe('вид — действия сохраняются в файл (T019)'
 		const { app, writes } = createApp();
 		const { view } = await openView(app);
 
-		(view.contentEl.querySelector('.task-matrix-button-menu') as HTMLButtonElement).click();
-		const select = view.contentEl.querySelector(
+		(view.contentEl.querySelector('[data-action="menu"]') as HTMLButtonElement).click();
+		const select = document.querySelector(
 			'.task-matrix-menu select[data-action="set-quadrant"]',
 		) as HTMLSelectElement;
 		select.value = 'q3';
@@ -153,8 +153,8 @@ describe('вид — действия сохраняются в файл (T019)'
 		await flush();
 		expect(writes[0]?.quadrant).toBe('q3');
 
-		(view.contentEl.querySelector('.task-matrix-button-menu') as HTMLButtonElement).click();
-		const autoSelect = view.contentEl.querySelector(
+		(view.contentEl.querySelector('[data-action="menu"]') as HTMLButtonElement).click();
+		const autoSelect = document.querySelector(
 			'.task-matrix-menu select[data-action="set-quadrant"]',
 		) as HTMLSelectElement;
 		autoSelect.value = 'auto';
@@ -167,13 +167,12 @@ describe('вид — действия сохраняются в файл (T019)'
 		const { app } = createApp();
 		const { view } = await openView(app);
 
-		(view.contentEl.querySelector('.task-matrix-button-menu') as HTMLButtonElement).click();
-		expect(view.contentEl.querySelector('.task-matrix-menu')).not.toBeNull();
+		(view.contentEl.querySelector('[data-action="menu"]') as HTMLButtonElement).click();
+		expect(document.querySelector('.task-matrix-menu')).not.toBeNull();
 
-		view.contentEl
-			.querySelector('.task-matrix-menu')!
+		document.querySelector('.task-matrix-menu')!
 			.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
-		expect(view.contentEl.querySelector('.task-matrix-menu')).toBeNull();
+		expect(document.querySelector('.task-matrix-menu')).toBeNull();
 	});
 });
 
@@ -217,8 +216,10 @@ async function clickMenuAction(
 ): Promise<void> {
 	const cards = Array.from(view.contentEl.querySelectorAll('.task-matrix-card'));
 	const card = cards.find((c) => c.getAttribute('data-id') === `note:Tasks/Work/${title}.md`)!;
-	(card.querySelector('.task-matrix-button-menu') as HTMLButtonElement).click();
-	const item = card.querySelector(`[data-action="${action}"]`) as HTMLButtonElement;
+	(card.querySelector('[data-action="menu"]') as HTMLButtonElement).click();
+	const item = document.querySelector(
+		`.task-matrix-menu [data-action="${action}"]`,
+	) as HTMLButtonElement;
 	expect(item).not.toBeNull();
 	item.click();
 	await flush();
@@ -419,7 +420,7 @@ describe('вид — состояние и «+» в форме (FR-11, FR-16)', 
 		};
 		const { view } = await openView(app, undefined, listTask);
 
-		(view.contentEl.querySelector('.task-matrix-button-source') as HTMLButtonElement).click();
+		(view.contentEl.querySelector('[data-action="open-source"]') as HTMLButtonElement).click();
 		await flush();
 
 		expect(openFile).toHaveBeenCalledTimes(1);
@@ -440,8 +441,8 @@ describe('вид — состояние и «+» в форме (FR-11, FR-16)', 
 		};
 		const { view } = await openView(app, undefined, listTask);
 
-		(view.contentEl.querySelector('.task-matrix-button-menu') as HTMLButtonElement).click();
-		const sourceItem = view.contentEl.querySelector(
+		(view.contentEl.querySelector('[data-action="menu"]') as HTMLButtonElement).click();
+		const sourceItem = document.querySelector(
 			'.task-matrix-menu [data-action="onOpenSource"]',
 		) as HTMLButtonElement;
 		expect(sourceItem).not.toBeNull();

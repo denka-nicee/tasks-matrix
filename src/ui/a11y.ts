@@ -50,15 +50,19 @@ export function bindEscapeClose(container: HTMLElement, onClose: () => void): ()
 }
 
 /** Close when pointerdown happens outside container; returns cleanup. */
-export function bindOutsideClose(container: HTMLElement, onClose: () => void): () => void {
+export function bindOutsideClose(
+	container: HTMLElement,
+	onClose: () => void,
+	doc: Document = document,
+): () => void {
 	const handler = (event: MouseEvent): void => {
 		const target = event.target as Node | null;
 		if (target && !container.contains(target)) {
 			onClose();
 		}
 	};
-	document.addEventListener('pointerdown', handler, true);
-	return () => document.removeEventListener('pointerdown', handler, true);
+	doc.addEventListener('pointerdown', handler, true);
+	return () => doc.removeEventListener('pointerdown', handler, true);
 }
 
 /** Focus first focusable descendant. */

@@ -1,12 +1,12 @@
 /**
  * Ввод строки в модальном оверлее (§7.10, FR-16, NFR-6).
  *
- * `window.prompt` в Electron/Obsidian не поддерживается (бросает исключение),
- * поэтому «+» в формах использует этот DOM-диалог: без `innerHTML`, с
- * `aria`-атрибутами, Enter подтверждает, Escape и «Отмена» закрывают.
+ * `window.prompt` в Electron/Obsidian не поддерживается, поэтому «+» в формах
+ * использует этот DOM-диалог. Оверлей создаётся в **активном** документе:
+ * настройки Obsidian открываются отдельным окном, и диалог должен появляться
+ * в том же окне, а не под ним.
  */
 
-import { createEl } from '../view/render.js';
 import { t } from '../i18n/index.js';
 
 const PREFIX = 'task-matrix';
@@ -17,47 +17,48 @@ export interface PromptOptions {
 	placeholder?: string;
 }
 
+function activeDocument(): Document {
+	const candidate = (window as unknown as { activeDocument?: Document }).activeDocument;
+	return candidate ?? document;
+}
+
 /** Возвращает введённую строку (trim) или `null`, если ввод отменён. */
 export function promptText(options: PromptOptions): Promise<string | null> {
 	return new Promise((resolve) => {
-		const overlay = createEl('div', {
-			cls: `${PREFIX}-prompt`,
-			attr: { role: 'dialog', 'aria-modal': 'true', 'aria-label': options.title },
-		});
-		const form = createEl('form', { cls: `${PREFIX}-prompt-form` });
+		const doc = activeDocument();
+		const make = <K extends keyof HTMLElementTagNameMap>(
+			tag: K,
+			cls: string,
+			text?: string,
+		): HTMLElementTagNameMap[K] => {
+			const el = doc.createElement(tag);
+			el.className = cls;
+			if (text !== undefined) el.textContent = text;
+			return el;
+		};
 
-		const label = createEl('label', {
-			cls: `${PREFIX}-prompt-label`,
-			text: options.title,
-		});
-		const input = createEl('input', {
-			cls: `${PREFIX}-prompt-input`,
-			attr: {
-				type: 'text',
-				'aria-label': options.title,
-				...(options.placeholder !== undefined ? { placeholder: options.placeholder } : {}),
-			},
-		}) as HTMLInputElement;
+		const overlay = make('div', `${PREFIX}-prompt`);
+		overlay.setAttribute('role', 'dialog');
+		overlay.setAttribute('aria-modal', 'true');
+		overlay.setAttribute('aria-label', options.title);
+
+		const form = make('form', `${PREFIX}-prompt-form`);
+		const label = make('label', `${PREFIX}-prompt-label`, options.title);
+		const input = make('input', `${PREFIX}-prompt-input`);
+		input.type = 'text';
+		input.setAttribute('aria-label', options.title);
+		if (options.placeholder !== undefined) input.placeholder = options.placeholder;
 		input.value = options.initial ?? '';
 
-		const buttons = createEl('div', { cls: `${PREFIX}-prompt-buttons` });
-		const cancel = createEl('button', {
-			cls: `${PREFIX}-prompt-cancel`,
-			attr: { type: 'button' },
-			text: t('form.button.cancel'),
-		});
-		const submit = createEl('button', {
-			cls: `${PREFIX}-prompt-submit`,
-			attr: { type: 'submit' },
-			text: t('form.button.submit'),
-		});
-		buttons.appendChild(cancel);
-		buttons.appendChild(submit);
+		const buttons = make('div', `${PREFIX}-prompt-buttons`);
+		const cancel = make('button', `${PREFIX}-prompt-cancel`, t('form.button.cancel'));
+		cancel.type = 'button';
+		const submit = make('button', `${PREFIX}-prompt-submit`, t('form.button.submit'));
+		submit.type = 'submit';
+		buttons.append(cancel, submit);
 
-		form.appendChild(label);
-		form.appendChild(input);
-		form.appendChild(buttons);
-		overlay.appendChild(form);
+		form.append(label, input, buttons);
+		overlay.append(form);
 
 		const onKey = (event: KeyboardEvent): void => {
 			if (event.key === 'Escape') {
@@ -67,7 +68,7 @@ export function promptText(options: PromptOptions): Promise<string | null> {
 		};
 
 		function close(value: string | null): void {
-			document.removeEventListener('keydown', onKey, true);
+			doc.removeEventListener('keydown', onKey, true);
 			overlay.remove();
 			resolve(value);
 		}
@@ -78,9 +79,9 @@ export function promptText(options: PromptOptions): Promise<string | null> {
 			close(value === '' ? null : value);
 		});
 		cancel.addEventListener('click', () => close(null));
-		document.addEventListener('keydown', onKey, true);
+		doc.addEventListener('keydown', onKey, true);
 
-		document.body.appendChild(overlay);
+		doc.body.appendChild(overlay);
 		input.focus();
 		input.select();
 	});

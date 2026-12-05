@@ -358,6 +358,13 @@ export class Workspace extends Component {
 		for (const leaf of this.leaves) callback(leaf);
 	}
 
+	getLeavesOfType(type: string): WorkspaceLeaf[] {
+		return this.leaves.filter((leaf) => {
+			const view = (leaf as unknown as { view?: { getViewType?: () => string } }).view;
+			return view?.getViewType?.() === type;
+		});
+	}
+
 	detachLeavesOfType(_type: string): void {
 		this.leaves = [];
 	}

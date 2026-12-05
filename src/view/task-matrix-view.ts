@@ -32,8 +32,7 @@ import { renderTaskMenu, type TaskMenuActions } from '../ui/task-menu.js';
 import { openTaskForm } from '../ui/task-form.js';
 import { openEditForm } from '../ui/edit-form.js';
 import { createDescriptionLoader, type DescriptionLoader } from '../ui/description.js';
-import { bindEscapeClose, bindOutsideClose, focusFirst } from '../ui/a11y.js';
-import { addDictionaryEntry } from '../settings/dictionaries.js';
+import { bindEscapeClose, bindOutsideClose, focusFirst } from '../ui/a11y.js';import { addDictionaryEntry } from '../settings/dictionaries.js';
 import { setLocale, t } from '../i18n/index.js';
 
 /** Язык интерфейса по настройкам (§7.11). */
@@ -204,8 +203,31 @@ export class TaskMatrixView extends ItemView {
 	}
 
 	private async toggleStatus(task: Task): Promise<void> {
+		const previous = task.status;
 		const next: Status = task.status === 'done' || task.status === 'canceled' ? 'todo' : 'done';
 		await this.applyChanges(task, { status: next });
+		if (next === 'done') this.showUndoToast(task, previous);
+	}
+
+	/** Ненавязчивая отмена завершения: тост в активном окне (§7.13). */
+	private showUndoToast(task: Task, previous: Status): void {
+		const doc = this.contentEl.ownerDocument;
+		const toast = doc.createElement('div');
+		toast.className = 'task-matrix-toast';
+		toast.setAttribute('role', 'status');
+		const text = doc.createElement('span');
+		text.textContent = `${t('notice.completed')}: ${task.displayTitle}`;
+		const undo = doc.createElement('button');
+		undo.className = 'task-matrix-toast-undo';
+		undo.type = 'button';
+		undo.textContent = t('notice.undo');
+		undo.addEventListener('click', () => {
+			toast.remove();
+			void this.applyChanges(task, { status: previous });
+		});
+		toast.append(text, undo);
+		doc.body.appendChild(toast);
+		window.setTimeout(() => toast.remove(), 6000);
 	}
 
 	private async setPriority(task: Task, priority: string): Promise<void> {
@@ -280,10 +302,24 @@ export class TaskMatrixView extends ItemView {
 
 	private openMenu(task: Task, anchor: HTMLElement): void {
 		this.closeMenu();
-		const menu = renderTaskMenu(anchor, task, this.settings.priorities, this.menuActions());
+		const doc = this.contentEl.ownerDocument;
+		const menu = renderTaskMenu(doc.body, task, this.settings.priorities, this.menuActions());
+		menu.classList.add('task-matrix-menu--floating');
+
+		// Позиционируем рядом с кнопкой, не выходя за окно.
+		const rect = anchor.getBoundingClientRect();
+		const width = 260;
+		const viewportWidth = doc.documentElement.clientWidth;
+		const viewportHeight = doc.documentElement.clientHeight;
+		const left = Math.max(8, Math.min(rect.right - width, viewportWidth - width - 8));
+		const top = Math.max(8, Math.min(rect.bottom + 4, viewportHeight - 340));
+		menu.style.left = `${left}px`;
+		menu.style.top = `${top}px`;
+		menu.style.width = `${width}px`;
+
 		this.menuEl = menu;
 		this.menuCleanup.push(bindEscapeClose(menu, () => this.closeMenu()));
-		this.menuCleanup.push(bindOutsideClose(menu, () => this.closeMenu()));
+		this.menuCleanup.push(bindOutsideClose(menu, () => this.closeMenu(), doc));
 		focusFirst(menu);
 	}
 
@@ -405,6 +441,7 @@ export class TaskMatrixView extends ItemView {
 	}
 
 	private openCreateForm(): void {
+		this.closeMenu();
 		openTaskForm({
 			app: this.app,
 			settings: this.settings,

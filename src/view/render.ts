@@ -124,7 +124,16 @@ function renderMatrix(
 		});
 		const title = createEl('h2', { cls: `${PREFIX}-quadrant-title`, text: t(labelKey) });
 		quadrant.appendChild(title);
+		quadrant.appendChild(
+			createEl('div', {
+				cls: `${PREFIX}-quadrant-hint`,
+				text: t(`card.quadrant.${id}.hint` as I18nKey),
+			}),
+		);
 		const quadrantTasks = tasksByQuadrant.get(id) ?? [];
+		quadrant.appendChild(
+			createEl('span', { cls: `${PREFIX}-quadrant-count`, text: String(quadrantTasks.length) }),
+		);
 		if (isGroupedByDomain(state)) {
 			const byDomain = new Map<string, Task[]>();
 			for (const task of quadrantTasks) {

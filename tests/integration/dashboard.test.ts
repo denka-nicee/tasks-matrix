@@ -193,31 +193,31 @@ describe('dashboard — панель и карточка', () => {
 		expect(card.querySelector('.task-matrix-title')?.textContent).toBe('Card task');
 		expect(card.querySelector('.task-matrix-title')?.getAttribute('href')).toBe('Tasks/Work/Linked.md');
 		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBe('Описание задачи');
-		expect(card.querySelector('.task-matrix-meta-item')?.textContent).toContain('Priority: high');
-		expect(card.querySelector('.task-matrix-subtasks')?.textContent).toBe('1/3');
-		const badges = card.querySelectorAll('.task-matrix-badge');
-		expect(badges.length).toBe(2); // manual + boost
-		expect(card.querySelector('.task-matrix-badge--manual')).not.toBeNull();
-		expect(card.querySelector('.task-matrix-badge--boost')).not.toBeNull();
-		expect(card.querySelector('.task-matrix-button-source')).not.toBeNull();
-		expect(card.querySelector('.task-matrix-button-source')?.getAttribute('aria-label')).toBe('Source');
+		expect(card.querySelector('.task-matrix-chip--domain')?.textContent).toBe('Work');
+		expect(card.querySelector('.task-matrix-chip--priority')?.textContent).toBe('High');
+		expect(card.querySelector('.task-matrix-chip--due')?.textContent).toBe('2026-12-20');
+		expect(card.querySelector('.task-matrix-chip--subtasks')?.textContent).toBe('1/3');
+		expect(card.querySelector('.task-matrix-chip--manual')).not.toBeNull();
+		expect(card.querySelector('.task-matrix-chip--boost')).not.toBeNull();
+		expect(card.querySelector('[data-action="open-source"]')?.getAttribute('aria-label')).toBe('Source');
+		expect(card.querySelector('[data-action="menu"]')).not.toBeNull();
 	});
 
-	it('карточка без подзадач: нет элемента прогресса', () => {
+	it('карточка без подзадач: нет чипа прогресса', () => {
 		const container = document.createElement('div');
 		renderDashboard(container, { tasks: [baseTask({ displayTitle: 'No subs' })], state: stateOf(false, false), hasRoot: true });
-		expect(container.querySelector('.task-matrix-subtasks')).toBeNull();
+		expect(container.querySelector('.task-matrix-chip--subtasks')).toBeNull();
 	});
 
-	it('карточка без буста: нет бейджа буста, есть бейдж источника квадранта', () => {
+	it('карточка без буста: нет чипа буста и чипа ручного квадранта', () => {
 		const container = document.createElement('div');
 		renderDashboard(container, {
 			tasks: [baseTask({ displayTitle: 'No boost', quadrantSource: 'auto' })],
 			state: stateOf(false, false),
 			hasRoot: true,
 		});
-		expect(container.querySelector('.task-matrix-badge--boost')).toBeNull();
-		expect(container.querySelector('.task-matrix-badge--auto')).not.toBeNull();
+		expect(container.querySelector('.task-matrix-chip--boost')).toBeNull();
+		expect(container.querySelector('.task-matrix-chip--manual')).toBeNull();
 	});
 
 	it('пустое состояние без корня: подсказки про корневую папку', () => {

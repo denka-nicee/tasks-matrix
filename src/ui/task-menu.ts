@@ -76,9 +76,11 @@ export function renderTaskMenu(
 	const noneOption = createEl('option', { attr: { value: '' }, text: '—' }) as HTMLOptionElement;
 	prioritySelect.appendChild(noneOption);
 	for (const def of priorities) {
+		const key = `value.priority.${def.id}` as I18nKey;
+		const translated = t(key);
 		const option = createEl('option', {
 			attr: { value: def.id },
-			text: def.label ?? def.id,
+			text: def.label ?? (translated === key ? def.id : translated),
 		}) as HTMLOptionElement;
 		if (def.id === task.priority) {
 			option.selected = true;
@@ -158,7 +160,12 @@ export function renderTaskMenu(
 	checkbox.addEventListener('change', () => {
 		void actions.onToggleStatus?.(task);
 	});
-	statusField.appendChild(checkbox);
+	const statusToggle = createEl('label', { cls: `${PREFIX}-menu-check` });
+	statusToggle.appendChild(checkbox);
+	statusToggle.appendChild(
+		createEl('span', { cls: `${PREFIX}-menu-field-value`, text: t('status.done') }),
+	);
+	statusField.appendChild(statusToggle);
 
 	if (task.status !== 'doing') {
 		const doingBtn = createEl('button', {

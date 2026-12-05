@@ -16,9 +16,13 @@ import { App } from 'obsidian';
 import { TaskMatrixView } from '../view/task-matrix-view.js';
 
 export async function openDashboard(app: App): Promise<TaskMatrixView | undefined> {
-	const leaf = app.workspace.getLeaf(true);
+	// Повторный вызов не создаёт новый таб: используем уже открытый вид.
+	const existing = app.workspace.getLeavesOfType('task-matrix-view')[0];
+	const leaf = existing ?? app.workspace.getLeaf(true);
 
-	await leaf.setViewState({ type: 'task-matrix-view' });
+	if (existing === undefined) {
+		await leaf.setViewState({ type: 'task-matrix-view' });
+	}
 	await app.workspace.revealLeaf(leaf);
 
 	if (leaf.view instanceof TaskMatrixView) {

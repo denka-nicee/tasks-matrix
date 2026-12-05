@@ -60,9 +60,9 @@ function dictionaryHeading(kind: DictionaryKind): string {
 }
 
 function numericLabel(kind: DictionaryKind): string {
-	if (kind === 'priorities') return 'score';
-	if (kind === 'efforts') return 'hours';
-	return 'value';
+	if (kind === 'priorities') return t('settings.dictionary.score');
+	if (kind === 'efforts') return t('settings.dictionary.hours');
+	return t('settings.dictionary.value');
 }
 
 function numericValueOf(kind: DictionaryKind, entry: DictionaryEntry): number {
@@ -428,12 +428,11 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 		const numeric = numericValueOf(kind, entry);
 		return {
 			name: entry.label ?? entry.id,
-			desc: entry.id,
+			desc: `${numericLabel(kind)}: ${numeric}`,
 			render: (setting: Setting) => {
-				setting.setName(entry.label ?? entry.id);
 				setting.addText((text) => {
 					text.setValue(entry.label ?? '');
-					text.setPlaceholder('label');
+					text.setPlaceholder(t('settings.dictionary.label'));
 					text.onChange((value) => {
 						void this.updateEntry(kind, index, { label: value.trim() });
 					});
