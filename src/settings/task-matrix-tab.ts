@@ -30,11 +30,9 @@ import type {
 } from '../model/types.js';
 import { t } from '../i18n/index.js';
 import { createEl } from '../view/render.js';
-import { DomainsPage } from './domain-page.js';
 import {
 	persistSettings,
 	readSettingValue,
-	refreshDashboard,
 	writeSettingValue,
 	type SettingsPlugin,
 } from './settings-page.js';

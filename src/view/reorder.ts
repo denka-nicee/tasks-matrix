@@ -8,7 +8,7 @@
  * Слой `src/view` может импортировать `obsidian`; чистый расчёт — в `src/core/boost`.
  */
 
-import { App, TFile } from 'obsidian';
+import { App, type TFile } from 'obsidian';
 
 import {
 	computeBoost,
@@ -17,6 +17,7 @@ import {
 } from '../core/boost.js';
 import { writeListItem } from '../data/write-list.js';
 import { writeNote } from '../data/write-note.js';
+import type { FileRef } from '../data/write-note.js';
 import type { Task } from '../model/types.js';
 
 /** Входные данные для расчёта поправки задачи (§7.5 + §7.6). */
@@ -65,7 +66,7 @@ function itemIdOrLine(task: Task): string | number | undefined {
 export async function writeBoost(
 	app: App,
 	task: Task,
-	file: TFile,
+	file: TFile | FileRef,
 	boost: number,
 ): Promise<void> {
 	if (task.source === 'list') {
@@ -85,7 +86,7 @@ export async function writeBoost(
 export async function resetBoost(
 	app: App,
 	task: Task,
-	file: TFile,
+	file: TFile | FileRef,
 ): Promise<void> {
 	if (task.source === 'list') {
 		const idOrLine = itemIdOrLine(task);

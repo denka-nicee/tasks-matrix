@@ -1,10 +1,10 @@
 {
-	"id": "task-matrix-eisenhower",
-	"name": "Task Matrix",
-	"version": "0.1.1",
-	"minAppVersion": "1.13.0",
-	"description": "Eisenhower matrix and auto-sorted task lists from your Markdown notes.",
-	"author": "denka-nicee",
-	"authorUrl": "https://github.com/denka-nicee",
-	"isDesktopOnly": false
+  "id": "task-matrix-eisenhower",
+  "name": "Task Matrix",
+  "version": "0.1.2",
+  "minAppVersion": "1.13.0",
+  "description": "Eisenhower matrix and auto-sorted task lists from your Markdown notes.",
+  "author": "denka-nicee",
+  "authorUrl": "https://github.com/denka-nicee",
+  "isDesktopOnly": false
 }

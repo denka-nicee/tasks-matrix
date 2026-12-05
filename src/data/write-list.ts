@@ -16,6 +16,7 @@ import { isoToday, today } from '../core/dates.js';
 import { parseList } from '../core/parse-list.js';
 import { t } from '../i18n/index.js';
 import type { Status } from '../model/types.js';
+import type { FileRef } from './write-note.js';
 
 const CHECKBOX_RE = /^([-*+])\s+\[(.)\](\s+(.*))?$/;
 const PARAM_RE = /^[-*+]\s+([^:\n]+):\s*(.*)$/;
@@ -143,7 +144,7 @@ function findItem(
 
 export async function writeListItem(
 	app: App,
-	file: TFile,
+	file: TFile | FileRef,
 	idOrLine: string | number,
 	changes: ListItemChanges,
 	options: WriteListOptions = {},
@@ -151,13 +152,14 @@ export async function writeListItem(
 	const { invalidateFile, refresh } = options;
 
 	// Конфликт: файла нет в хранилище — без записи (§7.9, NFR-3).
-	if (!app.vault.getAbstractFileByPath(file.path)) {
+	const target = app.vault.getAbstractFileByPath(file.path);
+	if (!(target instanceof TFile)) {
 		new Notice(t('notice.conflict', { name: file.basename }));
 		invalidateFile?.(file.path);
 		return;
 	}
 
-	const body = await app.vault.read(file);
+	const body = await app.vault.read(target);
 	const eol = body.includes('\r\n') ? '\r\n' : '\n';
 	const lines = body.split('\n').map((line) => line.replace(/\r$/, ''));
 
@@ -300,7 +302,7 @@ export async function writeListItem(
 	}
 
 	const newBody = result.join(eol);
-	await app.vault.modify(file, newBody);
+	await app.vault.modify(target, newBody);
 
 	// После записи — инвалидация кэша файла + refresh (§7.9 п.6).
 	invalidateFile?.(file.path);

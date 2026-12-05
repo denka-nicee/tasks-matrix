@@ -17,6 +17,7 @@ import type { Quadrant, Status, Task, TaskMatrixSettings } from '../model/types.
 import { today } from '../core/dates.js';
 import { scoreTask } from '../core/scoring.js';
 import { writeNote } from '../data/write-note.js';
+import type { FileRef } from '../data/write-note.js';
 import { writeListItem } from '../data/write-list.js';
 import {
 	addSubdomainToDomain,
@@ -44,10 +45,6 @@ function resolveViewLocale(locale: 'auto' | 'en' | 'ru'): 'en' | 'ru' {
 			? 'ru'
 			: 'en'
 		: 'en';
-}
-
-function normalizeRoot(tasksRoot: string): string {
-	return tasksRoot.replace(/^\/+|\/+$/g, '');
 }
 
 export class TaskMatrixView extends ItemView {
@@ -176,13 +173,13 @@ export class TaskMatrixView extends ItemView {
 	 * `TFile` задачи. Если файла нет — возвращается объект с тем же путём:
 	 * `writeNote`/`writeListItem` сами обнаружат конфликт и покажут `Notice`.
 	 */
-	private resolveFile(task: Task): TFile {
+	private resolveFile(task: Task): TFile | FileRef {
 		const existing = this.app.vault.getAbstractFileByPath(task.filePath);
 		if (existing instanceof TFile) return existing;
 		return {
 			path: task.filePath,
 			basename: (task.filePath.split('/').pop() ?? '').replace(/\.md$/, ''),
-		} as unknown as TFile;
+		};
 	}
 
 	private writeOptions(): { invalidateFile: (path: string) => void; refresh: () => void } {

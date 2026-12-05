@@ -20,6 +20,7 @@ import type { ViewState } from './state.js';
 import { renderTaskCard } from '../ui/task-card.js';
 import { sortCompleted } from '../core/sort.js';
 import { writeNote } from '../data/write-note.js';
+import type { FileRef } from '../data/write-note.js';
 import { writeListItem } from '../data/write-list.js';
 import { getLocale, t } from '../i18n/index.js';
 
@@ -37,12 +38,11 @@ function itemIdOrLine(task: Task): string | number | undefined {
 }
 
 /** TFile задачи (путь берётся из задачи; конфликт отсутствия файла обрабатывается в writeNote/writeListItem). */
-function resolveFile(_app: App, task: Task): TFile {
+function resolveFile(_app: App, task: Task): TFile | FileRef {
 	const existing = _app.vault.getAbstractFileByPath(task.filePath);
 	if (existing instanceof TFile) return existing;
-	// Файла нет в хранилище — constructs TFile-like объект, чтобы
-	// writeNote/writeListItem сами обнаружили конфликт и показали Notice.
-	return { path: task.filePath, basename: task.filePath.split('/').pop() ?? '' } as unknown as TFile;
+	// Файла нет — writeNote/writeListItem сами обнаружат конфликт.
+	return { path: task.filePath, basename: task.filePath.split('/').pop() ?? '' };
 }
 
 /** Снять статус с завершённого: `todo`, `completed` очищается. */

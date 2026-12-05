@@ -60,27 +60,33 @@ type FileManager = {
 	): Promise<void>;
 };
 
+export interface FileRef {
+	path: string;
+	basename: string;
+}
+
 /**
  * Точечно меняет frontmatter заметки-задачи: только ключи из `changes`;
  * пустое/undefined значение удаляет ключ. При конфликте — без записи.
  */
 export async function writeNote(
 	app: App,
-	file: TFile,
+	file: TFile | FileRef,
 	changes: Partial<TaskFields>,
 	options: WriteNoteOptions = {},
 ): Promise<void> {
 	const { invalidateFile, refresh } = options;
 
 	// Конфликт: файла нет в хранилище — ничего не писать (§7.9, NFR-3).
-	if (!app.vault.getAbstractFileByPath(file.path)) {
+	const target = app.vault.getAbstractFileByPath(file.path);
+	if (!(target instanceof TFile)) {
 		new Notice(t('notice.conflict', { name: file.basename }));
 		invalidateFile?.(file.path);
 		return;
 	}
 
 	const fileManager = app.fileManager as unknown as FileManager;
-	await fileManager.processFrontMatter(file, (frontmatter) => {
+	await fileManager.processFrontMatter(target, (frontmatter) => {
 		applyTaskChanges(frontmatter, changes);
 	});
 
