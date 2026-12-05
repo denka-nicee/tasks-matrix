@@ -202,7 +202,11 @@ export function renderDashboard(
 
 	// Панель управления.
 	const panel = createEl('div', { cls: `${PREFIX}-panel` });
-	renderPanel(panel, params.state, params.panelActions);
+	const isDone = (task: Task): boolean => task.status === 'done' || task.status === 'canceled';
+	renderPanel(panel, params.state, params.panelActions, {
+		active: params.tasks.filter((task) => !isDone(task)).length,
+		completed: params.tasks.filter((task) => isDone(task)).length,
+	});
 	fragment.appendChild(panel);
 
 	// Содержимое.

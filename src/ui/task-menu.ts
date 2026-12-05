@@ -139,7 +139,7 @@ export function renderTaskMenu(
 
 	separator();
 
-	// --- Статус (todo↔done чекбоксом, doing/canceled пунктами) ---
+	// --- Статус: три явных кнопки-сегмента ---
 	const statusField = createEl('div', { cls: `${PREFIX}-menu-field` });
 	const statusLabel = createEl('span', {
 		cls: `${PREFIX}-menu-field-label`,
@@ -147,48 +147,33 @@ export function renderTaskMenu(
 	});
 	statusField.appendChild(statusLabel);
 
-	const checkbox = createEl('input', {
-		cls: `${PREFIX}-menu-status-checkbox`,
-		attr: {
-			type: 'checkbox',
-			role: 'checkbox',
-			'aria-label': `${t('menu.status')} ${task.displayTitle}`,
-			'data-action': 'toggle-status',
-		},
-		checked: task.status === 'done',
+	const statusRow = createEl('div', {
+		cls: `${PREFIX}-menu-status`,
+		attr: { role: 'group', 'aria-label': t('menu.status') },
 	});
-	checkbox.addEventListener('change', () => {
-		void actions.onToggleStatus?.(task);
-	});
-	const statusToggle = createEl('label', { cls: `${PREFIX}-menu-check` });
-	statusToggle.appendChild(checkbox);
-	statusToggle.appendChild(
-		createEl('span', { cls: `${PREFIX}-menu-field-value`, text: t('status.done') }),
-	);
-	statusField.appendChild(statusToggle);
-
-	if (task.status !== 'doing') {
-		const doingBtn = createEl('button', {
-			cls: `${PREFIX}-menu-item`,
-			attr: { 'data-action': 'set-status-doing', type: 'button' },
-			text: t('status.doing'),
+	const statusOptions: Array<{ value: Status; labelKey: I18nKey }> = [
+		{ value: 'todo', labelKey: 'status.todo' },
+		{ value: 'done', labelKey: 'status.done' },
+		{ value: 'doing', labelKey: 'status.doing' },
+		{ value: 'canceled', labelKey: 'status.canceled' },
+	];
+	for (const { value, labelKey } of statusOptions) {
+		const active = task.status === value;
+		const button = createEl('button', {
+			cls: `${PREFIX}-menu-status-btn${active ? ` ${PREFIX}-menu-status-btn--active` : ''}`,
+			attr: {
+				type: 'button',
+				'aria-pressed': String(active),
+				'data-action': `set-status-${value}`,
+			},
+			text: t(labelKey),
 		});
-		doingBtn.addEventListener('click', () => {
-			void actions.onSetStatus?.(task, 'doing');
+		button.addEventListener('click', () => {
+			void actions.onSetStatus?.(task, value);
 		});
-		statusField.appendChild(doingBtn);
+		statusRow.appendChild(button);
 	}
-	if (task.status !== 'canceled') {
-		const canceledBtn = createEl('button', {
-			cls: `${PREFIX}-menu-item`,
-			attr: { 'data-action': 'set-status-canceled', type: 'button' },
-			text: t('status.canceled'),
-		});
-		canceledBtn.addEventListener('click', () => {
-			void actions.onSetStatus?.(task, 'canceled');
-		});
-		statusField.appendChild(canceledBtn);
-	}
+	statusField.appendChild(statusRow);
 	menu.appendChild(statusField);
 
 	separator();

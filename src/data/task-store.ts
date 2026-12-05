@@ -107,7 +107,7 @@ export class TaskStore {
 		}
 
 		const { active, completed } = splitActiveCompleted(allTasks);
-		const scoreOf = makeScoreOf(domains, settings, now);
+		const scoreOf = makeScoreOf(domains, settings, now, settings.view.manualOrder);
 		return [...sortActive(active, locale, scoreOf), ...sortCompleted(completed, locale)];
 	}
 
@@ -306,6 +306,7 @@ function makeScoreOf(
 	domains: Map<string, DomainDef>,
 	settings: TaskMatrixSettings,
 	now: Date,
+	manualOrder: boolean,
 ): (task: Task) => number {
 	return (task: Task): number => {
 		const domainDef = domains.get(task.domain) ?? defaultDomain(task.domain);
@@ -315,7 +316,7 @@ function makeScoreOf(
 				due: task.due,
 				effort: task.effort,
 				energy: task.energy,
-				boost: task.boost,
+				boost: manualOrder ? task.boost : 0,
 				domainWeight: domainDef.weight,
 				subdomainWeight: subdomainWeight(domainDef, task.subdomain),
 				listWeight: task.listWeight,

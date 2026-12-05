@@ -64,7 +64,7 @@ const activeTasks = [q1Work, q2Work, q3Personal, q4Personal];
 const allTasks = [...activeTasks, doneWork];
 
 function stateOf(showQuadrants: boolean, groupByDomain: boolean, activeTab: 'active' | 'completed' = 'active'): ViewState {
-	return initialViewState({ view: { showQuadrants, groupByDomain, activeTab } });
+	return initialViewState({ view: { showQuadrants, groupByDomain, activeTab, manualOrder: true } });
 }
 
 function render(state: ViewState, tasks: Task[] = allTasks, hasRoot = true): HTMLElement {
@@ -148,24 +148,24 @@ describe('dashboard — 4 режима (§7.8)', () => {
 });
 
 describe('dashboard — панель и карточка', () => {
-	it('панель: 2 переключателя, 2 вкладки, кнопка "+"', () => {
+	it('панель: режим, группировка, 2 вкладки, кнопка «Новая задача»', () => {
 		const container = render(stateOf(true, true));
 		const panel = container.querySelector('.task-matrix-panel');
 		expect(panel).not.toBeNull();
-		expect(container.querySelectorAll('.task-matrix-toggle-input')).toHaveLength(2);
+		expect(container.querySelectorAll('.task-matrix-segment')).toHaveLength(6);
 		expect(container.querySelectorAll('.task-matrix-tab')).toHaveLength(2);
 		const add = container.querySelector('.task-matrix-button-add');
 		expect(add).not.toBeNull();
-		expect(add?.textContent).toBe('+');
-		expect(add?.getAttribute('aria-label')).toBe('+');
+		expect(add?.textContent).toContain('New task');
+		expect(add?.getAttribute('aria-label')).toBe('New task');
 	});
 
 	it('переключатели отражают состояние', () => {
 		const container = render(stateOf(true, false));
-		const quadrant = container.querySelector('.task-matrix-toggle-input[aria-label="Quadrants"]') as HTMLInputElement;
-		const group = container.querySelector('.task-matrix-toggle-input[aria-label="Group by domain"]') as HTMLInputElement;
-		expect(quadrant.checked).toBe(true);
-		expect(group.checked).toBe(false);
+		const activeSegments = Array.from(container.querySelectorAll('.task-matrix-segment--active'));
+		expect(activeSegments.map((el) => el.textContent)).toEqual(['Matrix', 'Flat', 'Manual']);
+		const pressed = container.querySelector('.task-matrix-segment[aria-pressed="true"]');
+		expect(pressed?.textContent).toBe('Matrix');
 	});
 
 	it('карточка: чекбокс, название, метаданные, подзадачи, значки, источник, description в title', () => {
@@ -194,7 +194,9 @@ describe('dashboard — панель и карточка', () => {
 		expect(card.querySelector('.task-matrix-title')?.getAttribute('href')).toBe('Tasks/Work/Linked.md');
 		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBe('Описание задачи');
 		expect(card.querySelector('.task-matrix-chip--domain')?.textContent).toBe('Work');
-		expect(card.querySelector('.task-matrix-chip--priority')?.textContent).toBe('High');
+		expect(
+			card.querySelector('.task-matrix-chip--priority .task-matrix-chip-value')?.textContent,
+		).toBe('High');
 		expect(card.querySelector('.task-matrix-chip--due')?.textContent).toBe('2026-12-20');
 		expect(card.querySelector('.task-matrix-chip--subtasks')?.textContent).toBe('1/3');
 		expect(card.querySelector('.task-matrix-chip--manual')).not.toBeNull();

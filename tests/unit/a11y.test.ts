@@ -245,24 +245,23 @@ describe('меню задач — клавиатура (§7.8, FR-14)', () => {
 });
 
 describe('панель — aria (§7.8, NFR-7)', () => {
-	it('вкладки aria-pressed, переключатели role=switch, «+» с aria-label', () => {
+	it('сегменты aria-pressed, вкладки aria-selected, «Новая задача» с aria-label', () => {
 		const root = mount();
-		renderPanel(root, initialViewState({ view: { showQuadrants: true, groupByDomain: false, activeTab: 'active' } }));
+		renderPanel(root, initialViewState({ view: { showQuadrants: true, groupByDomain: false, activeTab: 'active', manualOrder: true } }));
 
 		const active = root.querySelector('.task-matrix-tab[data-tab="active"]')!;
 		const completed = root.querySelector('.task-matrix-tab[data-tab="completed"]')!;
-		expect(active.getAttribute('aria-pressed')).toBe('true');
-		expect(completed.getAttribute('aria-pressed')).toBe('false');
+		expect(active.getAttribute('aria-selected')).toBe('true');
+		expect(completed.getAttribute('aria-selected')).toBe('false');
 
-		const switches = root.querySelectorAll('.task-matrix-toggle-input');
-		expect(switches).toHaveLength(2);
-		for (const input of Array.from(switches)) {
-			expect(input.getAttribute('role')).toBe('switch');
-			expect((input.getAttribute('aria-label') ?? '').length).toBeGreaterThan(0);
+		const segments = root.querySelectorAll('.task-matrix-segment');
+		expect(segments).toHaveLength(6);
+		for (const segment of Array.from(segments)) {
+			expect(segment.getAttribute('aria-pressed')).toMatch(/true|false/);
 		}
 
 		const add = root.querySelector('.task-matrix-button-add')!;
-		expect(add.getAttribute('aria-label')).toBe('+');
+		expect(add.getAttribute('aria-label')).toBe('New task');
 	});
 });
 

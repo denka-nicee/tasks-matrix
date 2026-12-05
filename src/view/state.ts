@@ -10,6 +10,8 @@ export interface ViewState {
 	showQuadrants: boolean;
 	groupByDomain: boolean;
 	activeTab: ViewTab;
+	/** Учитывать ручной порядок; выключение не стирает `boost`. */
+	manualOrder: boolean;
 }
 
 /** Инициализация состояния из `settings.view` (§7.14). */
@@ -18,6 +20,7 @@ export function initialViewState(settings: { view: TaskMatrixSettings['view'] })
 		showQuadrants: settings.view.showQuadrants,
 		groupByDomain: settings.view.groupByDomain,
 		activeTab: settings.view.activeTab,
+		manualOrder: settings.view.manualOrder,
 	};
 }
 

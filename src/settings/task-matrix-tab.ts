@@ -24,7 +24,6 @@ import type {
 } from 'obsidian';
 
 import type {
-	EffortDef,
 	EnergyDef,
 	PriorityDef,
 	TaskMatrixSettings,
@@ -42,9 +41,9 @@ import {
 
 const PREFIX = 'task-matrix';
 
-export type DictionaryKind = 'priorities' | 'efforts' | 'energies';
-export type DictionaryEntry = PriorityDef | EffortDef | EnergyDef;
-type DictionaryList = PriorityDef[] | EffortDef[] | EnergyDef[];
+export type DictionaryKind = 'priorities' | 'energies';
+export type DictionaryEntry = PriorityDef | EnergyDef;
+type DictionaryList = PriorityDef[] | EnergyDef[];
 
 export interface DictionaryPatch {
 	/** New label; an empty string clears it. */
@@ -55,19 +54,16 @@ export interface DictionaryPatch {
 
 function dictionaryHeading(kind: DictionaryKind): string {
 	if (kind === 'priorities') return t('card.meta.priority');
-	if (kind === 'efforts') return t('card.meta.effort');
 	return t('card.meta.energy');
 }
 
 function numericLabel(kind: DictionaryKind): string {
 	if (kind === 'priorities') return t('settings.dictionary.score');
-	if (kind === 'efforts') return t('settings.dictionary.hours');
 	return t('settings.dictionary.value');
 }
 
 function numericValueOf(kind: DictionaryKind, entry: DictionaryEntry): number {
 	if (kind === 'priorities') return (entry as PriorityDef).score;
-	if (kind === 'efforts') return (entry as EffortDef).hours;
 	return (entry as EnergyDef).value;
 }
 
@@ -77,7 +73,6 @@ function setNumericValue(
 	value: number,
 ): void {
 	if (kind === 'priorities') (entry as PriorityDef).score = value;
-	else if (kind === 'efforts') (entry as EffortDef).hours = value;
 	else (entry as EnergyDef).value = value;
 }
 
@@ -88,7 +83,6 @@ function buildEntry(
 	label?: string,
 ): DictionaryEntry {
 	if (kind === 'priorities') return { id, score: value, label };
-	if (kind === 'efforts') return { id, hours: value, label };
 	return { id, value, label };
 }
 
@@ -269,7 +263,6 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 				],
 			},
 			this.dictionaryList('priorities'),
-			this.dictionaryList('efforts'),
 			this.dictionaryList('energies'),
 			{
 				type: 'page',
@@ -359,7 +352,6 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 
 	private dictionary(kind: DictionaryKind): DictionaryList {
 		if (kind === 'priorities') return this.settings.priorities;
-		if (kind === 'efforts') return this.settings.efforts;
 		return this.settings.energies;
 	}
 

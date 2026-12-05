@@ -87,7 +87,6 @@ describe('TaskMatrixSettingTab — defaults (§6.3, §7.14)', () => {
 		);
 		expect(lists.map((list) => (list as { heading?: string }).heading)).toEqual([
 			t('card.meta.priority'),
-			t('card.meta.effort'),
 			t('card.meta.energy'),
 		]);
 		for (const list of lists) {
@@ -154,7 +153,6 @@ describe('TaskMatrixSettingTab — dictionaries (§7.14)', () => {
 	it('adds, edits, reorders and deletes entries, persisting each change', async () => {
 		const { tab, plugin, saves } = createHarness();
 		const priorityCount = plugin.settings.priorities.length;
-		const effortCount = plugin.settings.efforts.length;
 
 		const critical: DictionaryEntry = {
 			id: 'critical',
@@ -186,11 +184,8 @@ describe('TaskMatrixSettingTab — dictionaries (§7.14)', () => {
 			DEFAULT_SETTINGS.priorities[0]?.id,
 		);
 
-		await tab.deleteEntry('efforts', 0);
-		expect(plugin.settings.efforts).toHaveLength(effortCount - 1);
-		expect(plugin.settings.efforts[0]?.id).toBe(
-			DEFAULT_SETTINGS.efforts[1]?.id,
-		);
+		await tab.deleteEntry('priorities', 0);
+		expect(plugin.settings.priorities[0]?.id).toBe(DEFAULT_SETTINGS.priorities[0]?.id);
 
 		const peak: DictionaryEntry = { id: 'peak', value: 0.75, label: 'Peak' };
 		await tab.addEntry('energies', peak);
@@ -211,15 +206,13 @@ describe('TaskMatrixSettingTab — dictionaries (§7.14)', () => {
 		expect(saves).toHaveLength(0);
 	});
 
-	it('maps the numeric field per dictionary: score, hours, value', async () => {
+	it('maps the numeric field per dictionary: score and value', async () => {
 		const { tab, plugin } = createHarness();
 
 		await tab.updateEntry('priorities', 0, { value: 21 });
-		await tab.updateEntry('efforts', 0, { value: 0.1 });
 		await tab.updateEntry('energies', 0, { value: 0.25 });
 
 		expect(plugin.settings.priorities[0]?.score).toBe(21);
-		expect(plugin.settings.efforts[0]?.hours).toBe(0.1);
 		expect(plugin.settings.energies[0]?.value).toBe(0.25);
 	});
 
@@ -228,7 +221,6 @@ describe('TaskMatrixSettingTab — dictionaries (§7.14)', () => {
 		const existingId = plugin.settings.priorities[0]?.id ?? '';
 		const counts = {
 			priorities: plugin.settings.priorities.length,
-			efforts: plugin.settings.efforts.length,
 			energies: plugin.settings.energies.length,
 		};
 
@@ -236,20 +228,14 @@ describe('TaskMatrixSettingTab — dictionaries (§7.14)', () => {
 			id: existingId,
 			score: 99,
 		});
-		const addedEffort = await tab.addEntry('efforts', {
-			id: plugin.settings.efforts[0]?.id ?? '',
-			hours: 99,
-		});
 		const addedEnergy = await tab.addEntry('energies', {
 			id: plugin.settings.energies[0]?.id ?? '',
 			value: 99,
 		});
 
 		expect(addedPriority).toBe(false);
-		expect(addedEffort).toBe(false);
 		expect(addedEnergy).toBe(false);
 		expect(plugin.settings.priorities).toHaveLength(counts.priorities);
-		expect(plugin.settings.efforts).toHaveLength(counts.efforts);
 		expect(plugin.settings.energies).toHaveLength(counts.energies);
 		expect(saves).toHaveLength(0);
 	});

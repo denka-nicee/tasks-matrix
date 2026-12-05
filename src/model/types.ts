@@ -23,12 +23,6 @@ export interface PriorityDef {
 	label?: string;
 }
 
-export interface EffortDef {
-	id: string;
-	hours: number;
-	label?: string;
-}
-
 export interface EnergyDef {
 	id: string;
 	value: number;
@@ -45,7 +39,6 @@ export interface TaskMatrixSettings {
 	urgentWithinDays: number;
 	urgencyHorizonDays: number;
 	priorities: PriorityDef[];
-	efforts: EffortDef[];
 	energies: EnergyDef[];
 	scoring: {
 		priorityWeight: number;
@@ -58,6 +51,8 @@ export interface TaskMatrixSettings {
 		showQuadrants: boolean;
 		groupByDomain: boolean;
 		activeTab: 'active' | 'completed';
+		/** Учитывать ручной порядок (`boost`); иначе — только автоскоринг. */
+		manualOrder: boolean;
 	};
 }
 

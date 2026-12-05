@@ -11,6 +11,7 @@ import { createEl } from '../view/render.js';
 import type { Task } from '../model/types.js';
 import { t, getLocale, type I18nKey } from '../i18n/index.js';
 import { formatDate, parseDate } from '../core/dates.js';
+import { formatEffort } from '../core/effort.js';
 import { bindLongPress, setIconButtonA11y } from './a11y.js';
 
 const PREFIX = 'task-matrix';
@@ -23,17 +24,13 @@ export interface CardActions {
 	onMenu?: (task: Task, anchor: HTMLElement) => void;
 	/** Ленивая подгрузка описания при наведении/фокусе (§7.12). */
 	onHover?: (task: Task, card: HTMLElement) => void;
+	/** Drag&drop: id перетаскиваемой задачи и позиция относительно цели. */
+	onDropTask?: (draggedId: string, target: Task, before: boolean) => void;
 }
 
 /** Перевод известного id словаря; неизвестный id показывается как есть. */
 function dictionaryLabel(prefix: 'priority' | 'energy', id: string): string {
 	const key = `value.${prefix}.${id}` as I18nKey;
-	const translated = t(key);
-	return translated === key ? id : translated;
-}
-
-function effortLabel(id: string): string {
-	const key = `effort.${id}` as I18nKey;
 	const translated = t(key);
 	return translated === key ? id : translated;
 }
@@ -103,52 +100,63 @@ export function renderTaskCard(
 	}
 	body.appendChild(titleLink);
 
-	// Метаданные — чипы, только заданные поля.
+	// Метаданные — чипы; у приоритета и энергии есть подпись, чтобы
+	// «Высокий» и «Высокая» не путались.
 	const meta = createEl('div', { cls: `${PREFIX}-meta` });
-	const chip = (text: string, title: string, extraClass = ''): void => {
-		meta.appendChild(
-			createEl('span', {
-				cls: `${PREFIX}-chip${extraClass ? ` ${extraClass}` : ''}`,
-				attr: { title },
-				text,
-			}),
-		);
+	const chip = (label: string | undefined, value: string, title: string, extraClass = ''): void => {
+		const el = createEl('span', {
+			cls: `${PREFIX}-chip${extraClass ? ` ${extraClass}` : ''}`,
+			attr: { title },
+		});
+		if (label !== undefined) {
+			el.appendChild(createEl('span', { cls: `${PREFIX}-chip-key`, text: label }));
+		}
+		el.appendChild(createEl('span', { cls: `${PREFIX}-chip-value`, text: value }));
+		meta.appendChild(el);
 	};
 
 	if (task.domain) {
-		chip(task.domain, `${t('card.domain')}: ${task.domain}`, `${PREFIX}-chip--domain`);
+		chip(undefined, task.domain, `${t('card.domain')}: ${task.domain}`, `${PREFIX}-chip--domain`);
 	}
 	if (task.priority) {
+		const label = dictionaryLabel('priority', task.priority);
 		chip(
-			dictionaryLabel('priority', task.priority),
-			`${t('card.meta.priority')}: ${dictionaryLabel('priority', task.priority)}`,
+			t('card.meta.priority'),
+			label,
+			`${t('card.meta.priority')}: ${label}`,
 			`${PREFIX}-chip--priority`,
 		);
 	}
 	if (task.due) {
-		chip(dueLabel(task.due), `${t('card.meta.due')}: ${dueLabel(task.due)}`, `${PREFIX}-chip--due`);
+		const label = dueLabel(task.due);
+		chip(undefined, label, `${t('card.meta.due')}: ${label}`, `${PREFIX}-chip--due`);
 	}
 	if (task.effort) {
-		chip(effortLabel(task.effort), `${t('card.meta.effort')}: ${effortLabel(task.effort)}`);
+		const label = formatEffort(task.effort, getLocale());
+		chip(undefined, label, `${t('card.meta.effort')}: ${label}`);
 	}
 	if (task.energy) {
+		const label = dictionaryLabel('energy', task.energy);
 		chip(
-			dictionaryLabel('energy', task.energy),
-			`${t('card.meta.energy')}: ${dictionaryLabel('energy', task.energy)}`,
+			t('card.meta.energy'),
+			label,
+			`${t('card.meta.energy')}: ${label}`,
+			`${PREFIX}-chip--energy`,
 		);
 	}
 	if (subtasks.total > 0) {
 		chip(
+			undefined,
 			`${subtasks.done}/${subtasks.total}`,
 			`${t('card.subtasks')}: ${subtasks.done}/${subtasks.total}`,
 			`${PREFIX}-chip--subtasks`,
 		);
 	}
 	if (quadrantSource === 'manual') {
-		chip(t('card.manual'), t('card.quadrant.manual'), `${PREFIX}-chip--manual`);
+		chip(undefined, t('card.manual'), t('card.quadrant.manual'), `${PREFIX}-chip--manual`);
 	}
 	if (boost != null && boost !== 0) {
-		chip(`↑${Math.round(boost * 100) / 100}`, `boost: ${boost}`, `${PREFIX}-chip--boost`);
+		chip(undefined, `↑${Math.round(boost * 100) / 100}`, `boost: ${boost}`, `${PREFIX}-chip--boost`);
 	}
 	body.appendChild(meta);
 
@@ -203,6 +211,40 @@ export function renderTaskCard(
 		});
 		bindLongPress(card, () => {
 			actions.onMenu!(task, card);
+		});
+	}
+
+	// Drag&drop на десктопе: порядок вручную, остальные остаются авто.
+	if (actions.onDropTask && (status === 'todo' || status === 'doing')) {
+		card.draggable = true;
+		card.addEventListener('dragstart', (event) => {
+			event.dataTransfer?.setData('application/x-task-matrix', task.id);
+			event.dataTransfer?.setData('text/plain', task.id);
+			if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+			card.classList.add('task-matrix-card--dragging');
+		});
+		card.addEventListener('dragend', () => {
+			card.classList.remove('task-matrix-card--dragging');
+			card.classList.remove('task-matrix-card--drop-target');
+		});
+		card.addEventListener('dragover', (event) => {
+			event.preventDefault();
+			if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+			card.classList.add('task-matrix-card--drop-target');
+		});
+		card.addEventListener('dragleave', () => {
+			card.classList.remove('task-matrix-card--drop-target');
+		});
+		card.addEventListener('drop', (event) => {
+			event.preventDefault();
+			card.classList.remove('task-matrix-card--drop-target');
+			const draggedId =
+				event.dataTransfer?.getData('application/x-task-matrix') ||
+				event.dataTransfer?.getData('text/plain');
+			if (!draggedId || draggedId === task.id) return;
+			const rect = card.getBoundingClientRect();
+			const before = event.clientY < rect.top + rect.height / 2;
+			actions.onDropTask!(draggedId, task, before);
 		});
 	}
 

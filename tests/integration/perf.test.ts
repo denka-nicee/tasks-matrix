@@ -33,7 +33,7 @@ function makeTask(index: number, overrides: Partial<Task> = {}): Task {
 }
 
 const listState = initialViewState({
-	view: { showQuadrants: false, groupByDomain: false, activeTab: 'active' },
+	view: { showQuadrants: false, groupByDomain: false, activeTab: 'active', manualOrder: true },
 });
 
 afterEach(() => {

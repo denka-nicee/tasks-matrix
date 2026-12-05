@@ -56,7 +56,7 @@ const task: Task = {
 const settings: TaskMatrixSettings = {
 	...DEFAULT_SETTINGS,
 	tasksRoot: 'Tasks',
-	view: { showQuadrants: true, groupByDomain: false, activeTab: 'active' },
+	view: { showQuadrants: true, groupByDomain: false, activeTab: 'active', manualOrder: true },
 };
 
 function createApp(): { app: App; writes: FrontmatterWrite[] } {
@@ -185,7 +185,7 @@ describe('вид — действия сохраняются в файл (T019)'
 const orderSettings: TaskMatrixSettings = {
 	...settings,
 	scoring: { ...settings.scoring, effortExponent: 0, energyStrength: 0 },
-	view: { showQuadrants: false, groupByDomain: false, activeTab: 'active' },
+	view: { showQuadrants: false, groupByDomain: false, activeTab: 'active', manualOrder: true },
 };
 
 function orderedTask(title: string, priority: string): Task {
@@ -337,11 +337,10 @@ describe('вид — состояние и «+» в форме (FR-11, FR-16)', 
 		const persist = vi.fn();
 		const { view } = await openView(app, persist);
 
-		const quadrantToggle = view.contentEl.querySelector(
-			'.task-matrix-toggle-input[aria-label="Quadrants"]',
-		) as HTMLInputElement;
-		quadrantToggle.checked = false;
-		quadrantToggle.dispatchEvent(new Event('change'));
+		const listSegment = Array.from(
+			view.contentEl.querySelectorAll('.task-matrix-segment'),
+		).find((el) => el.textContent === 'List') as HTMLButtonElement;
+		listSegment.click();
 		expect(persist).toHaveBeenCalledTimes(1);
 
 		const completedTab = view.contentEl.querySelector(
@@ -381,6 +380,30 @@ describe('вид — состояние и «+» в форме (FR-11, FR-16)', 
 		expect(select.value).toBe('urgent');
 		expect(persist).toHaveBeenCalled();
 		form.remove();
+	});
+
+	it('drag&drop включает ручной порядок и пишет boost', async () => {
+		const { app, writes } = createApp();
+		const view = await openOrderedView(app, [
+			orderedTask('A', 'high'),
+			orderedTask('B', 'medium'),
+			orderedTask('C', 'low'),
+		]);
+		const tasks = (view as unknown as { tasks: Task[] }).tasks;
+		const b = tasks.find((task) => task.displayTitle === 'B')!;
+		const c = tasks.find((task) => task.displayTitle === 'C')!;
+
+		(view as unknown as { state: { manualOrder: boolean } }).state.manualOrder = false;
+		await (view as unknown as { dropTask: (id: string, target: Task, before: boolean) => Promise<void> }).dropTask(
+			b.id,
+			c,
+			true,
+		);
+		await flush();
+
+		expect((view as unknown as { state: { manualOrder: boolean } }).state.manualOrder).toBe(true);
+		expect(writes).toHaveLength(1);
+		expect(typeof writes[0]?.boost).toBe('number');
 	});
 
 	it('Escape в оверлее ввода отменяет добавление', async () => {

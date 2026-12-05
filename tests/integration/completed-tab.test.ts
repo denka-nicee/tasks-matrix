@@ -81,6 +81,7 @@ describe('completed-tab — «Вернуть в работу» (хэппи-пу�
 			showQuadrants: false,
 			groupByDomain: false,
 			activeTab: 'completed',
+			manualOrder: true,
 		});
 
 		const checkbox = container.querySelector('[data-action="toggle"]') as HTMLInputElement;
@@ -116,6 +117,7 @@ describe('completed-tab — «Вернуть в работу» (хэппи-пу�
 			showQuadrants: false,
 			groupByDomain: false,
 			activeTab: 'completed',
+			manualOrder: true,
 		});
 
 		const checkbox = container.querySelector('[data-action="toggle"]') as HTMLInputElement;

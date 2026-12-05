@@ -32,10 +32,10 @@ export const ru = {
 	'menu.return-auto': 'Вернуть автоматический квадрант',
 
 	// Statuses
-	'status.todo': 'К сделать',
-	'status.doing': 'В процессе',
-	'status.done': 'Завершено',
-	'status.canceled': 'Отменено',
+	'status.todo': 'Открыта',
+	'status.doing': 'В работе',
+	'status.done': 'Готово',
+	'status.canceled': 'Отмена',
 
 	// Settings (§7.14)
 	'settings.title': 'Настройки',
@@ -74,6 +74,19 @@ export const ru = {
 	'notice.make-task-list': 'Файл "{name}" — список (type: list), его нельзя сделать задачей.',
 
 	// Dashboard panel / card (§7.8, FR-11…FR-13)
+	'panel.mode.label': 'Вид',
+	'panel.mode.matrix': 'Матрица',
+	'panel.mode.list': 'Список',
+	'panel.grouping.label': 'Группировка',
+	'panel.grouping.flat': 'Плоско',
+	'panel.grouping.domain': 'По доменам',
+	'panel.tabs.label': 'Задачи',
+	'panel.button.new-task': 'Новая задача',
+	'panel.order.label': 'Порядок',
+	'panel.order.auto': 'Авто',
+	'panel.order.manual': 'Ручной',
+	'panel.button.reset-order': 'Сбросить',
+	'notice.order-reset': 'Ручной порядок сброшен',
 	'panel.toggle.quadrants': 'Квадранты',
 	'panel.toggle.group-by-domain': 'Группировка по доменам',
 	'panel.button.add': '+',
@@ -121,6 +134,9 @@ export const ru = {
 	'form.field.listFile': 'Файл списка',
 	'form.field.link': 'Ссылка',
 	'form.field.description': 'Описание',
+	'form.effort.placeholder': 'например 90m, 2h, 1ч 30м',
+	'effort.unit.h': 'ч',
+	'effort.unit.min': 'мин',
 	'form.button.submit': 'Создать',
 	'form.button.cancel': 'Отмена',
 	'form.error.emptyTitle': 'Название обязательно',

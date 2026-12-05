@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import {
 	energyFactor,
 	effortFactor,
-	effortHoursOf,
 	energyValueOf,
 	priorityScore,
 	scoreTask,
 	type ScoreInputs,
 } from '../../src/core/scoring.js';
+import { parseEffortMinutes } from '../../src/core/effort.js';
 import { DEFAULT_SETTINGS } from '../../src/model/defaults.js';
 import type { TaskMatrixSettings } from '../../src/model/types.js';
 
@@ -39,11 +39,14 @@ describe('scoring — словари (§7.5)', () => {
 		expect(priorityScore(null, DEFAULT_SETTINGS.priorities)).toBe(0);
 	});
 
-	it('effortHoursOf / energyValueOf по id из словарей', () => {
-		expect(effortHoursOf('30m', DEFAULT_SETTINGS.efforts)).toBe(0.5);
-		expect(effortHoursOf('1h', DEFAULT_SETTINGS.efforts)).toBe(1);
-		expect(effortHoursOf('nope', DEFAULT_SETTINGS.efforts)).toBeUndefined();
-		expect(effortHoursOf(undefined, DEFAULT_SETTINGS.efforts)).toBeUndefined();
+	it('parseEffortMinutes / energyValueOf', () => {
+		expect(parseEffortMinutes('30m')).toBe(30);
+		expect(parseEffortMinutes('1h')).toBe(60);
+		expect(parseEffortMinutes('1h30m')).toBe(90);
+		expect(parseEffortMinutes('1.5h')).toBe(90);
+		expect(parseEffortMinutes('45')).toBe(45);
+		expect(parseEffortMinutes('nope')).toBeUndefined();
+		expect(parseEffortMinutes(undefined)).toBeUndefined();
 
 		expect(energyValueOf('high', DEFAULT_SETTINGS.energies)).toBe(1);
 		expect(energyValueOf('low', DEFAULT_SETTINGS.energies)).toBe(0);
@@ -86,9 +89,10 @@ describe('scoring — effort (§7.5)', () => {
 	});
 
 	it('отсутствующий effort → нижняя граница 0.083 ч', () => {
-		const withEffort = scoreWith({ effort: '5m', domainWeight: 10 });
 		const without = scoreWith({ domainWeight: 10 });
-		expect(without).toBe(withEffort);
+		expect(without).toBeCloseTo(10 / (0.083 ** 0.25));
+		const fiveMinutes = scoreWith({ effort: '5m', domainWeight: 10 });
+		expect(fiveMinutes).toBeCloseTo(10 / ((5 / 60) ** 0.25));
 	});
 
 	it('больше трудоёмкости — ниже оценка (деление)', () => {

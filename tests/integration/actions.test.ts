@@ -174,31 +174,31 @@ describe('task-menu — все пункты меняют только целев
 		expect(onResetBoost).toHaveBeenCalledWith(task);
 	});
 
-	it('статус: чекбокс todo↔done вызывает onToggleStatus', () => {
-		const task = baseTask({ status: 'done' });
-		const onToggleStatus = vi.fn();
+	it('статус: кнопка «Завершено» вызывает onSetStatus с done', () => {
+		const task = baseTask({ status: 'todo' });
+		const onSetStatus = vi.fn();
 		const container = document.createElement('div');
-		renderTaskMenu(container, task, priorities, { onToggleStatus });
+		renderTaskMenu(container, task, priorities, { onSetStatus });
 
-		const checkbox = container.querySelector(
-			'[data-action="toggle-status"]',
-		) as HTMLInputElement;
-		expect(checkbox.checked).toBe(true);
-
-		checkbox.dispatchEvent(new Event('change', { bubbles: true }));
-		expect(onToggleStatus).toHaveBeenCalledTimes(1);
-		expect(onToggleStatus).toHaveBeenCalledWith(task);
+		const button = container.querySelector(
+			'[data-action="set-status-done"]',
+		) as HTMLButtonElement;
+		expect(button.getAttribute('aria-pressed')).toBe('false');
+		button.click();
+		expect(onSetStatus).toHaveBeenCalledTimes(1);
+		expect(onSetStatus).toHaveBeenCalledWith(task, 'done');
 	});
 
-	it('статус: чекбокс не отмечен для todo', () => {
-		const task = baseTask({ status: 'todo' });
+	it('статус: активная кнопка отражает текущий статус', () => {
+		const task = baseTask({ status: 'doing' });
 		const container = document.createElement('div');
 		renderTaskMenu(container, task, priorities, {});
 
-		const checkbox = container.querySelector(
-			'[data-action="toggle-status"]',
-		) as HTMLInputElement;
-		expect(checkbox.checked).toBe(false);
+		const doing = container.querySelector(
+			'[data-action="set-status-doing"]',
+		) as HTMLButtonElement;
+		expect(doing.getAttribute('aria-pressed')).toBe('true');
+		expect(doing.classList.contains('task-matrix-menu-status-btn--active')).toBe(true);
 	});
 
 	it('статус: пункт doing вызывает onSetStatus с doing (когда не doing)', () => {
@@ -229,24 +229,26 @@ describe('task-menu — все пункты меняют только целев
 		expect(onSetStatus).toHaveBeenCalledWith(task, 'canceled');
 	});
 
-	it('статус: пункт doing отсутствует когда статус уже doing', () => {
+	it('статус: кнопка doing активна, когда статус doing', () => {
 		const task = baseTask({ status: 'doing' });
 		const container = document.createElement('div');
 		renderTaskMenu(container, task, priorities, {});
 
-		expect(
-			container.querySelector('[data-action="set-status-doing"]'),
-		).toBeNull();
+		const button = container.querySelector(
+			'[data-action="set-status-doing"]',
+		) as HTMLButtonElement;
+		expect(button.getAttribute('aria-pressed')).toBe('true');
 	});
 
-	it('статус: пункт canceled отсутствует когда статус уже canceled', () => {
+	it('статус: кнопка canceled активна, когда статус canceled', () => {
 		const task = baseTask({ status: 'canceled' });
 		const container = document.createElement('div');
 		renderTaskMenu(container, task, priorities, {});
 
-		expect(
-			container.querySelector('[data-action="set-status-canceled"]'),
-		).toBeNull();
+		const button = container.querySelector(
+			'[data-action="set-status-canceled"]',
+		) as HTMLButtonElement;
+		expect(button.getAttribute('aria-pressed')).toBe('true');
 	});
 
 	it('вернуть автоматику вызывает onReturnAuto только с задачей', () => {
@@ -318,7 +320,7 @@ describe('completed-tab — сортировка завершённых по д�
 			baseTask({ id: 'note:T1.md', filePath: 'Tasks/T1.md', displayTitle: 'Active', status: 'todo' }),
 			baseTask({ id: 'note:T2.md', filePath: 'Tasks/T2.md', displayTitle: 'Done', status: 'done', completed: '2026-12-01' }),
 		];
-		renderCompletedTab(container, app, tasks, { showQuadrants: false, groupByDomain: false, activeTab: 'completed' });
+		renderCompletedTab(container, app, tasks, { showQuadrants: false, groupByDomain: false, activeTab: 'completed', manualOrder: true });
 
 		expect(container.querySelectorAll('.task-matrix-card')).toHaveLength(1);
 		expect(container.textContent).toContain('Done');
@@ -346,7 +348,7 @@ describe('completed-tab — сортировка завершённых по д�
 				completed: '2026-12-02',
 			}),
 		];
-		renderCompletedTab(container, app, tasks, { showQuadrants: false, groupByDomain: true, activeTab: 'completed' });
+		renderCompletedTab(container, app, tasks, { showQuadrants: false, groupByDomain: true, activeTab: 'completed', manualOrder: true });
 
 		const blocks = container.querySelectorAll('.task-matrix-domain-block');
 		expect(blocks).toHaveLength(2);
@@ -358,7 +360,7 @@ describe('completed-tab — сортировка завершённых по д�
 		const app = createHarness();
 		const container = document.createElement('div');
 		const tasks = [baseTask({ id: 'note:T1.md', filePath: 'Tasks/T1.md', displayTitle: 'Active', status: 'todo' })];
-		renderCompletedTab(container, app, tasks, { showQuadrants: false, groupByDomain: false, activeTab: 'completed' });
+		renderCompletedTab(container, app, tasks, { showQuadrants: false, groupByDomain: false, activeTab: 'completed', manualOrder: true });
 
 		expect(container.querySelector('.task-matrix-empty')).not.toBeNull();
 		expect(container.querySelector('.task-matrix-card')).toBeNull();
@@ -374,7 +376,7 @@ describe('completed-tab — сортировка завершённых по д�
 		const notice = vi.spyOn(obsidian, 'Notice');
 		notice.mockImplementation(class NoticeMock {} as any);
 
-		renderCompletedTab(container, app, tasks, { showQuadrants: false, groupByDomain: false, activeTab: 'completed' });
+		renderCompletedTab(container, app, tasks, { showQuadrants: false, groupByDomain: false, activeTab: 'completed', manualOrder: true });
 
 		// Чекбокс карточки (renderTaskCard) имеет data-action="toggle"
 		const checkbox = container.querySelector('[data-action="toggle"]') as HTMLInputElement;

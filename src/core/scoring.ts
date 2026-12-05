@@ -17,11 +17,11 @@
 
 import type {
 	EnergyDef,
-	EffortDef,
 	PriorityDef,
 	TaskMatrixSettings,
 } from '../model/types.js';
 import { urgencyScore } from './quadrant.js';
+import { parseEffortMinutes } from './effort.js';
 
 const MIN_EFFORT_HOURS = 0.083;
 const NEUTRAL_ENERGY = 0.5;
@@ -60,16 +60,6 @@ export function priorityScore(
 	if (!priority) return 0;
 	const found = priorities.find((def) => def.id === priority);
 	return found ? found.score : 0;
-}
-
-/** Часы трудоёмкости по id из словаря настроек; отсутствует → `undefined`. */
-export function effortHoursOf(
-	effort: string | null | undefined,
-	efforts: readonly EffortDef[],
-): number | undefined {
-	if (!effort) return undefined;
-	const found = efforts.find((def) => def.id === effort);
-	return found ? found.hours : undefined;
 }
 
 /** Значение энергии 0..1 по id из словаря настроек; отсутствует → `undefined`. */
@@ -118,9 +108,10 @@ export function scoreTask(
 		weights;
 
 	const boost = inputs.boost ?? 0;
+	const effortMinutes = parseEffortMinutes(inputs.effort);
 	const effortHours =
-		effortHoursOf(inputs.effort, settings.efforts) ?? MIN_EFFORT_HOURS;
-	const ef = effortFactor(effortHours, scoring.effortExponent);
+		effortMinutes !== undefined ? effortMinutes / 60 : MIN_EFFORT_HOURS;
+	const ef = effortFactor(Math.max(MIN_EFFORT_HOURS, effortHours), scoring.effortExponent);
 	const energyValue =
 		energyValueOf(inputs.energy, settings.energies) ?? NEUTRAL_ENERGY;
 	const en = energyFactor(

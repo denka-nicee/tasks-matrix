@@ -162,7 +162,6 @@ function settings(overrides: Partial<TaskMatrixSettings> = {}): TaskMatrixSettin
 		tasksRoot: 'Tasks',
 		defaultFormat: 'note',
 		priorities: [{ id: 'high', score: 20 }],
-		efforts: [{ id: '30m', hours: 0.5, label: '30m' }],
 		energies: [{ id: 'medium', value: 0.5, label: 'medium' }],
 		...overrides,
 	} as unknown as TaskMatrixSettings;
@@ -280,7 +279,7 @@ describe('create form — создание заметки (§7.10, FR-16)', () =
 		setSelect(result.container, '.task-matrix-form-subdomain-select', 'personal');
 		setSelect(result.container, '.task-matrix-form-priority-select', 'high');
 		setInput(result.container, '.task-matrix-form-due-input', '2026-12-20');
-		setSelect(result.container, '.task-matrix-form-effort-select', '30m');
+		setInput(result.container, '.task-matrix-form-effort-input', '30m');
 		setSelect(result.container, '.task-matrix-form-energy-select', 'medium');
 		setInput(result.container, '.task-matrix-form-link-input', 'https://example.com');
 		setInput(result.container, '.task-matrix-form-description-input', 'Описание задачи');

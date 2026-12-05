@@ -14,14 +14,6 @@ export const DEFAULT_SETTINGS: TaskMatrixSettings = {
 		{ id: 'medium', score: 12 },
 		{ id: 'low', score: 5 },
 	],
-	efforts: [
-		{ id: '5m', hours: 0.083 },
-		{ id: '15m', hours: 0.25 },
-		{ id: '30m', hours: 0.5 },
-		{ id: '1h', hours: 1 },
-		{ id: '2h', hours: 2 },
-		{ id: '4h+', hours: 4 },
-	],
 	energies: [
 		{ id: 'low', value: 0 },
 		{ id: 'medium', value: 0.5 },
@@ -38,5 +30,6 @@ export const DEFAULT_SETTINGS: TaskMatrixSettings = {
 		showQuadrants: true,
 		groupByDomain: false,
 		activeTab: 'active',
+		manualOrder: true,
 	},
 };

@@ -48,6 +48,7 @@ describe('settings — partial merge (§6.3)', () => {
 			showQuadrants: false,
 			groupByDomain: false,
 			activeTab: 'active',
+			manualOrder: true,
 		});
 		expect(settings.locale).toBe('auto');
 		expect(settings.schemaVersion).toBe(1);
@@ -122,7 +123,7 @@ describe('settings — edge cases (§6.3)', () => {
 		const settings = await loadSettings(plugin);
 		expect(settings.priorities).toEqual([{ id: 'high', score: 50 }]);
 		expect(settings.priorities).toHaveLength(1);
-		expect(settings.efforts).toEqual(DEFAULT_SETTINGS.efforts);
+		expect(settings.energies).toEqual(DEFAULT_SETTINGS.energies);
 	});
 
 	it('неизвестные ключи внутри известного вложенного объекта отбрасываются', async () => {

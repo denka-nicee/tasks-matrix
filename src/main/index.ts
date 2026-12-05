@@ -142,7 +142,7 @@ export default class TaskMatrixPlugin extends Plugin {
 
 	/** «+» в форме: значение сразу попадает в настройки/домены (§7.10). */
 	private async addDictionaryValue(
-		kind: 'priority' | 'effort' | 'energy' | 'domain' | 'subdomain',
+		kind: 'priority' | 'energy' | 'domain' | 'subdomain',
 		value: string,
 		domain?: string,
 	): Promise<void> {

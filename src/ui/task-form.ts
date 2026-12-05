@@ -56,7 +56,7 @@ export interface TaskFormOptions {
 	onSubmit: (data: TaskFormData) => void | Promise<void>;
 	onCancel?: () => void;
 	onAdd?: (
-		kind: 'priority' | 'effort' | 'energy' | 'domain' | 'subdomain',
+		kind: 'priority' | 'energy' | 'domain' | 'subdomain',
 		value: string,
 		domain?: string,
 	) => void | Promise<void>;
@@ -455,49 +455,23 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	dueField.appendChild(dueInput);
 	form.appendChild(dueField);
 
-	// --- Трудозатраты ---
+	// --- Трудозатраты: свободный ввод минут/часов ---
 	const effortField = createEl('div', { cls: `${PREFIX}-form-field` });
 	const effortLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.effort'),
+		attr: { for: `${PREFIX}-form-effort` },
 	});
-	const effortSelect = createEl('select', {
-		cls: `${PREFIX}-form-effort-select`,
-	}) as HTMLSelectElement;
-	const effortNone = createEl('option', { attr: { value: '' }, text: '—' }) as HTMLOptionElement;
-	effortSelect.appendChild(effortNone);
-	const effortAdd = createEl('button', {
-		cls: `${PREFIX}-form-add`,
-		attr: { type: 'button', 'aria-label': t('panel.button.add') },
-		text: t('panel.button.add'),
-	});
-
-	const efforts: Array<{ id: string; label?: string }> = (settings as unknown as { efforts?: Array<{ id: string; label?: string }> }).efforts ?? [];
-	for (const e of efforts) {
-		const option = createEl('option', {
-			attr: { value: e.id },
-			text: e.label ?? e.id,
-		}) as HTMLOptionElement;
-		effortSelect.appendChild(option);
-	}
-
-	effortAdd.addEventListener('click', () => {
-		void (async () => {
-			const value = await promptText({ title: t('card.meta.effort') });
-			if (!value) return;
-			try {
-				await onAdd?.('effort', value);
-			} catch {
-				new Notice(t('notice.error'));
-				return;
-			}
-			appendOption(effortSelect, value);
-		})();
-	});
-
+	const effortInput = createEl('input', {
+		cls: `${PREFIX}-form-effort-input`,
+		attr: {
+			id: `${PREFIX}-form-effort`,
+			type: 'text',
+			placeholder: t('form.effort.placeholder'),
+		},
+	}) as HTMLInputElement;
 	effortField.appendChild(effortLabel);
-	effortField.appendChild(effortSelect);
-	effortField.appendChild(effortAdd);
+	effortField.appendChild(effortInput);
 	form.appendChild(effortField);
 
 	// --- Энергия ---
@@ -634,7 +608,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 			listFile: listFileSelect.value || undefined,
 			priority: prioritySelect.value || undefined,
 			due: dueInput.value || undefined,
-			effort: effortSelect.value || undefined,
+			effort: effortInput.value.trim() || undefined,
 			energy: energySelect.value || undefined,
 			link: linkInput.value.trim() || undefined,
 			description: descInput.value.trim() || undefined,

@@ -116,18 +116,25 @@ export class TaskMatrixView extends ItemView {
 			state: this.state,
 			hasRoot: !!this.settings.tasksRoot,
 			panelActions: {
-				onToggleQuadrants: (checked) => {
-					this.state.showQuadrants = checked;
-					this.settings.view.showQuadrants = checked;
+				onModeChange: (matrix) => {
+					this.state.showQuadrants = matrix;
+					this.settings.view.showQuadrants = matrix;
 					this.persist?.();
 					this.refresh();
 				},
-				onToggleGroupByDomain: (checked) => {
-					this.state.groupByDomain = checked;
-					this.settings.view.groupByDomain = checked;
+				onGroupingChange: (grouped) => {
+					this.state.groupByDomain = grouped;
+					this.settings.view.groupByDomain = grouped;
 					this.persist?.();
 					this.refresh();
 				},
+				onManualOrderChange: (manual) => {
+					this.state.manualOrder = manual;
+					this.settings.view.manualOrder = manual;
+					this.persist?.();
+					this.refresh();
+				},
+				onResetOrder: () => void this.resetManualOrder(),
 				onTab: (tab) => this.setTab(tab),
 				onAdd: () => this.openCreateForm(),
 			},
@@ -137,6 +144,7 @@ export class TaskMatrixView extends ItemView {
 				onOpenSource: (task) => void this.openFile(task.filePath, task.line),
 				onMenu: (task, anchor) => this.openMenu(task, anchor),
 				onHover: (task, card) => this.loadDescription(task, card),
+				onDropTask: (draggedId, target, before) => void this.dropTask(draggedId, target, before),
 			},
 			completedRenderer: (content) => {
 				renderCompletedTab(content, this.app, tasks, this.state, {
@@ -380,17 +388,27 @@ export class TaskMatrixView extends ItemView {
 		const index = group.findIndex((candidate) => candidate.id === task.id);
 		if (index === -1) return;
 
+		// После сдвига задача встаёт между соседями назначения:
+		// «Выше» → выше текущего верхнего соседа; «Ниже» → ниже нижнего.
+		const above = direction === -1 ? group[index - 2] : group[index + 1];
+		const below = direction === -1 ? group[index - 1] : group[index + 2];
+		await this.writePosition(task, above, below);
+	}
+
+	/**
+	 * Ставит задачу между `above` и `below` (по визуальному порядку).
+	 * Крайние случаи: только `below` — в начало группы, только `above` — в конец.
+	 */
+	private async writePosition(
+		task: Task,
+		above: Task | undefined,
+		below: Task | undefined,
+	): Promise<void> {
+		if (above === undefined && below === undefined) return;
 		const scoreOf = (candidate: Task): number => {
 			const parts = this.scoreParts(candidate);
 			return parts.baseValue + (candidate.boost ?? 0);
 		};
-
-		// После сдвига задача встаёт между соседями назначения:
-		// «Выше» → выше текущего верхнего соседа; «Ниже» → ниже нижнего.
-		// `targetScore` кодирует крайние случаи через одну непустую сторону.
-		const above = direction === -1 ? group[index - 2] : group[index + 1];
-		const below = direction === -1 ? group[index - 1] : group[index + 2];
-		if (above === undefined && below === undefined) return;
 
 		let upper: { score: number } | null = null;
 		let lower: { score: number } | null = null;
@@ -398,10 +416,8 @@ export class TaskMatrixView extends ItemView {
 			upper = { score: scoreOf(above) };
 			lower = { score: scoreOf(below) };
 		} else if (below !== undefined) {
-			// Выше всех: цель чуть выше текущего первого.
 			upper = { score: scoreOf(below) };
 		} else if (above !== undefined) {
-			// Ниже всех: цель чуть ниже текущего последнего.
 			lower = { score: scoreOf(above) };
 		}
 
@@ -418,6 +434,37 @@ export class TaskMatrixView extends ItemView {
 		await writeBoost(this.app, task, this.resolveFile(task), result.boost);
 		this.store.invalidateFile(task.filePath);
 		this.refresh();
+	}
+
+	/** Drag&drop: переносит задачу к цели и включает ручной порядок. */
+	private async dropTask(draggedId: string, target: Task, before: boolean): Promise<void> {
+		const dragged = this.tasks.find((candidate) => candidate.id === draggedId);
+		if (dragged === undefined || dragged.id === target.id) return;
+
+		if (!this.state.manualOrder) {
+			this.state.manualOrder = true;
+			this.settings.view.manualOrder = true;
+			this.persist?.();
+		}
+
+		const group = this.visualGroup(dragged).filter((candidate) => candidate.id !== dragged.id);
+		const index = group.findIndex((candidate) => candidate.id === target.id);
+		if (index === -1) return;
+		const insertAt = before ? index : index + 1;
+		await this.writePosition(dragged, group[insertAt - 1], group[insertAt]);
+	}
+
+	/** Сбрасывает все ручные поправки (boost) у активных задач. */
+	private async resetManualOrder(): Promise<void> {
+		const tasks = this.tasks.filter(
+			(task) => (task.boost ?? 0) !== 0 && (task.status === 'todo' || task.status === 'doing'),
+		);
+		for (const task of tasks) {
+			await resetBoost(this.app, task, this.resolveFile(task));
+			this.store.invalidateFile(task.filePath);
+		}
+		this.refresh();
+		new Notice(t('notice.order-reset'));
 	}
 
 	private async doResetBoost(task: Task): Promise<void> {
@@ -458,7 +505,7 @@ export class TaskMatrixView extends ItemView {
 
 	/** «+» в форме создания: значение сразу попадает в настройки/домены (§7.10). */
 	private async addDictionaryValue(
-		kind: 'priority' | 'effort' | 'energy' | 'domain' | 'subdomain',
+		kind: 'priority' | 'energy' | 'domain' | 'subdomain',
 		value: string,
 		domain?: string,
 	): Promise<void> {

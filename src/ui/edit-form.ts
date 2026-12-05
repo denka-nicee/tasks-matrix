@@ -413,16 +413,10 @@ export function renderEditForm(
 	const dueInput = textInput(`${PREFIX}-edit-due-input`, 'date', task.due);
 	field(t('card.meta.due'), dueInput);
 
-	// --- Трудозатраты ---
-	const effortSelect = selectEl(
-		`${PREFIX}-edit-effort-select`,
-		[
-			{ value: '', label: '—' },
-			...settings.efforts.map((e) => ({ value: e.id, label: e.label ?? e.id })),
-		],
-		task.effort,
-	);
-	field(t('card.meta.effort'), effortSelect);
+	// --- Трудозатраты: свободный ввод ---
+	const effortInput = textInput(`${PREFIX}-edit-effort-input`, 'text', task.effort);
+	effortInput.placeholder = t('form.effort.placeholder');
+	field(t('card.meta.effort'), effortInput);
 
 	// --- Энергия ---
 	const energySelect = selectEl(
@@ -490,7 +484,7 @@ export function renderEditForm(
 			subdomain: subdomainInput.value.trim() || undefined,
 			priority: prioritySelect.value || undefined,
 			due: dueInput.value || undefined,
-			effort: effortSelect.value || undefined,
+			effort: effortInput.value.trim() || undefined,
 			energy: energySelect.value || undefined,
 			status: statusSelect.value as Status,
 		};

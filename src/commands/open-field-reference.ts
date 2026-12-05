@@ -79,10 +79,6 @@ function buildRows(settings: TaskMatrixSettings): FieldRow[] {
 		settings.priorities,
 		(item) => item.label ?? item.id,
 	);
-	const efforts = dictionaryValues(
-		settings.efforts,
-		(item) => `${item.label ?? item.id} (${item.hours}h)`,
-	);
 	const energies = dictionaryValues(
 		settings.energies,
 		(item) => item.label ?? item.id,
@@ -128,7 +124,7 @@ function buildRows(settings: TaskMatrixSettings): FieldRow[] {
 			key: 'effort',
 			en: 'Effort',
 			ru: '\u0422\u0440\u0443\u0434\u043e\u0437\u0430\u0442\u0440\u0430\u0442\u044b',
-			values: same(efforts),
+			values: same('minutes/hours (90m, 2h, 1h30m)'),
 			aliases:
 				'Effort / \u0422\u0440\u0443\u0434\u043e\u0437\u0430\u0442\u0440\u0430\u0442\u044b',
 		},

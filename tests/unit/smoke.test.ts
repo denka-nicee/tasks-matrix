@@ -18,14 +18,6 @@ describe('smoke — test infrastructure and model', () => {
 			{ id: 'medium', score: 12 },
 			{ id: 'low', score: 5 },
 		]);
-		expect(DEFAULT_SETTINGS.efforts.map((e) => ({ id: e.id, hours: e.hours }))).toEqual([
-			{ id: '5m', hours: 0.083 },
-			{ id: '15m', hours: 0.25 },
-			{ id: '30m', hours: 0.5 },
-			{ id: '1h', hours: 1 },
-			{ id: '2h', hours: 2 },
-			{ id: '4h+', hours: 4 },
-		]);
 		expect(DEFAULT_SETTINGS.energies.map((e) => ({ id: e.id, value: e.value }))).toEqual([
 			{ id: 'low', value: 0 },
 			{ id: 'medium', value: 0.5 },
@@ -44,6 +36,7 @@ describe('smoke — test infrastructure and model', () => {
 			showQuadrants: true,
 			groupByDomain: false,
 			activeTab: 'active',
+			manualOrder: true,
 		});
 	});
 
