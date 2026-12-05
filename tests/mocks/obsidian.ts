@@ -179,6 +179,10 @@ export class Plugin extends Component {
 		// no-op
 	}
 
+	registerDomEvent(_el: unknown, _type: string, _callback: () => void, _options?: unknown): void {
+		// no-op
+	}
+
 	registerView(_type: string, _viewCreator: ViewCreator): void {
 		// no-op
 	}

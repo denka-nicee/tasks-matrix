@@ -37,6 +37,7 @@ import { TaskMatrixSettingTab } from '../settings/task-matrix-tab.js';
 import { applyTaskTemplate, isInsideTasksRoot } from '../data/template.js';
 import { openGuide } from '../commands/open-guide.js';
 import { TaskParamSuggest, currentLocale, defaultParamLines } from '../editor/param-suggest.js';
+import { buildNewListItem, detectParamLocale, isTopLevelCheckboxLine } from '../editor/list-params.js';
 
 export default class TaskMatrixPlugin extends Plugin {
 	settings!: TaskMatrixSettings;
@@ -47,6 +48,43 @@ export default class TaskMatrixPlugin extends Plugin {
 	/** Обработчик создания файлов для автошаблона. */
 	private readonly onCreateFile = (file: unknown): void => {
 		void this.applyTemplate(file);
+	};
+
+	/**
+	 * Enter в конце пункта файла-списка создаёт новый пункт с параметрами.
+	 * Работает только внутри корня задач и только для `type: list`.
+	 */
+	private readonly onEditorKeydown = (event: KeyboardEvent): void => {
+		if (
+			event.key !== 'Enter' ||
+			event.shiftKey ||
+			event.ctrlKey ||
+			event.metaKey ||
+			event.altKey ||
+			event.isComposing ||
+			event.defaultPrevented
+		) {
+			return;
+		}
+		const editor = this.app.workspace.activeEditor?.editor;
+		const file = this.app.workspace.getActiveFile();
+		if (editor === undefined || file === null) return;
+		if (!isInsideTasksRoot(file.path, this.settings.tasksRoot)) return;
+		if (this.app.metadataCache.getCache(file.path)?.frontmatter?.type !== 'list') return;
+
+		const cursor = editor.getCursor();
+		const line = editor.getLine(cursor.line);
+		const item = isTopLevelCheckboxLine(line);
+		if (item === null || cursor.ch < line.length) return;
+
+		event.preventDefault();
+		const locale = detectParamLocale(editor.getValue(), currentLocale());
+		const built = buildNewListItem(item.indent, item.marker, locale);
+		editor.replaceRange(built.text, { line: cursor.line, ch: line.length });
+		editor.setCursor({
+			line: cursor.line + built.lineDelta,
+			ch: built.cursorCh,
+		});
 	};
 
 	async onload(): Promise<void> {
@@ -143,6 +181,7 @@ export default class TaskMatrixPlugin extends Plugin {
 		});
 
 		this.registerEditorSuggest(new TaskParamSuggest(this.app, () => this.settings));
+		this.registerDomEvent(document, 'keydown', this.onEditorKeydown, true);
 
 		// События хранилища: дебаунс 250 мс, инвалидация кэша + перерисовка (§7.12, FR-22).
 		this.unsubscribeStore = this.store.observe(this.app);

@@ -15,12 +15,14 @@ An Obsidian plugin that turns ordinary Markdown files into an Eisenhower matrix 
 
 Requires Obsidian **1.13.0** or newer.
 
+Detailed Russian guide: [USER_GUIDE.md](USER_GUIDE.md).
+
 ## Installation
 
 ### Manual
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the latest release.
-2. Put them into `<vault>/.obsidian/plugins/task-matrix/`.
+2. Put them into `<vault>/.obsidian/plugins/task-matrix-eisenhower/`.
 3. Enable **Task Matrix** in *Settings → Community plugins*.
 
 ## Getting started
@@ -99,7 +101,7 @@ npm run test:run  # unit and integration tests
 npm run lint      # eslint + eslint-plugin-obsidianmd
 ```
 
-Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/task-matrix/` of a separate development vault.
+Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/task-matrix-eisenhower/` of a separate development vault.
 
 ```
 src/
