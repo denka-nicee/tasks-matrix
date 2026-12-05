@@ -26,6 +26,8 @@ export interface CardActions {
 	onHover?: (task: Task, card: HTMLElement) => void;
 	/** Drag&drop: id перетаскиваемой задачи и позиция относительно цели. */
 	onDropTask?: (draggedId: string, target: Task, before: boolean) => void;
+	/** Быстрая смена приоритета по клику на чип. */
+	onSetPriority?: (task: Task, anchor: HTMLElement) => void;
 }
 
 /** Перевод известного id словаря; неизвестный id показывается как есть. */
@@ -120,12 +122,30 @@ export function renderTaskCard(
 	}
 	if (task.priority) {
 		const label = dictionaryLabel('priority', task.priority);
-		chip(
-			t('card.meta.priority'),
-			label,
-			`${t('card.meta.priority')}: ${label}`,
-			`${PREFIX}-chip--priority`,
-		);
+		if (actions.onSetPriority) {
+			const button = createEl('button', {
+				cls: `${PREFIX}-chip ${PREFIX}-chip--priority ${PREFIX}-chip--clickable`,
+				attr: {
+					type: 'button',
+					'data-action': 'priority',
+					title: `${t('card.meta.priority')}: ${label}`,
+				},
+			});
+			button.appendChild(createEl('span', { cls: `${PREFIX}-chip-key`, text: t('card.meta.priority') }));
+			button.appendChild(createEl('span', { cls: `${PREFIX}-chip-value`, text: label }));
+			button.addEventListener('click', (event) => {
+				event.stopPropagation();
+				actions.onSetPriority!(task, button);
+			});
+			meta.appendChild(button);
+		} else {
+			chip(
+				t('card.meta.priority'),
+				label,
+				`${t('card.meta.priority')}: ${label}`,
+				`${PREFIX}-chip--priority`,
+			);
+		}
 	}
 	if (task.due) {
 		const label = dueLabel(task.due);
@@ -216,6 +236,15 @@ export function renderTaskCard(
 
 	// Drag&drop на десктопе: порядок вручную, остальные остаются авто.
 	if (actions.onDropTask && (status === 'todo' || status === 'doing')) {
+		const clearIndicator = (): void => {
+			card.classList.remove('task-matrix-card--drop-before');
+			card.classList.remove('task-matrix-card--drop-after');
+		};
+		const dropBefore = (event: DragEvent): boolean => {
+			const rect = card.getBoundingClientRect();
+			return event.clientY < rect.top + rect.height / 2;
+		};
+
 		card.draggable = true;
 		card.addEventListener('dragstart', (event) => {
 			event.dataTransfer?.setData('application/x-task-matrix', task.id);
@@ -225,25 +254,24 @@ export function renderTaskCard(
 		});
 		card.addEventListener('dragend', () => {
 			card.classList.remove('task-matrix-card--dragging');
-			card.classList.remove('task-matrix-card--drop-target');
+			clearIndicator();
 		});
 		card.addEventListener('dragover', (event) => {
 			event.preventDefault();
 			if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-			card.classList.add('task-matrix-card--drop-target');
+			const before = dropBefore(event);
+			card.classList.toggle('task-matrix-card--drop-before', before);
+			card.classList.toggle('task-matrix-card--drop-after', !before);
 		});
-		card.addEventListener('dragleave', () => {
-			card.classList.remove('task-matrix-card--drop-target');
-		});
+		card.addEventListener('dragleave', clearIndicator);
 		card.addEventListener('drop', (event) => {
 			event.preventDefault();
-			card.classList.remove('task-matrix-card--drop-target');
+			const before = dropBefore(event);
+			clearIndicator();
 			const draggedId =
 				event.dataTransfer?.getData('application/x-task-matrix') ||
 				event.dataTransfer?.getData('text/plain');
 			if (!draggedId || draggedId === task.id) return;
-			const rect = card.getBoundingClientRect();
-			const before = event.clientY < rect.top + rect.height / 2;
 			actions.onDropTask!(draggedId, task, before);
 		});
 	}

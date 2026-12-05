@@ -25,7 +25,7 @@ import {
 	ensureDomainFolder,
 } from '../data/domains-ops.js';
 import { resetBoost, writeBoost, calculateBoost } from './reorder.js';
-import { renderDashboard } from './render.js';
+import { renderDashboard, createEl } from './render.js';
 import { renderCompletedTab } from './completed-tab.js';
 import { initialViewState, type ViewState } from './state.js';
 import { renderTaskMenu, type TaskMenuActions } from '../ui/task-menu.js';
@@ -33,7 +33,7 @@ import { openTaskForm } from '../ui/task-form.js';
 import { openEditForm } from '../ui/edit-form.js';
 import { createDescriptionLoader, type DescriptionLoader } from '../ui/description.js';
 import { bindEscapeClose, bindOutsideClose, focusFirst } from '../ui/a11y.js';import { addDictionaryEntry } from '../settings/dictionaries.js';
-import { setLocale, t } from '../i18n/index.js';
+import { setLocale, t, type I18nKey } from '../i18n/index.js';
 
 /** Язык интерфейса по настройкам (§7.11). */
 function resolveViewLocale(locale: 'auto' | 'en' | 'ru'): 'en' | 'ru' {
@@ -145,6 +145,7 @@ export class TaskMatrixView extends ItemView {
 				onMenu: (task, anchor) => this.openMenu(task, anchor),
 				onHover: (task, card) => this.loadDescription(task, card),
 				onDropTask: (draggedId, target, before) => void this.dropTask(draggedId, target, before),
+				onSetPriority: (task, anchor) => this.openPriorityMenu(task, anchor),
 			},
 			completedRenderer: (content) => {
 				renderCompletedTab(content, this.app, tasks, this.state, {
@@ -336,6 +337,48 @@ export class TaskMatrixView extends ItemView {
 		this.menuCleanup = [];
 		this.menuEl?.remove();
 		this.menuEl = null;
+	}
+
+	/** Быстрый выбор приоритета по клику на чип (FR-14). */
+	private openPriorityMenu(task: Task, anchor: HTMLElement): void {
+		this.closeMenu();
+		const doc = this.contentEl.ownerDocument;
+		const menu = createEl('div', { cls: 'task-matrix-menu task-matrix-menu--floating' });
+		const options: Array<{ id: string; label: string }> = [
+			{ id: '', label: '—' },
+			...this.settings.priorities.map((def) => {
+				const key = `value.priority.${def.id}` as I18nKey;
+				const translated = t(key);
+				return { id: def.id, label: def.label ?? (translated === key ? def.id : translated) };
+			}),
+		];
+		for (const option of options) {
+			const active = (task.priority ?? '') === option.id;
+			const button = createEl('button', {
+				cls: `task-matrix-menu-item${active ? ' task-matrix-menu-item--active' : ''}`,
+				attr: { type: 'button', 'data-priority': option.id },
+				text: option.label,
+			});
+			button.addEventListener('click', () => {
+				this.closeMenu();
+				void this.setPriority(task, option.id);
+			});
+			menu.appendChild(button);
+		}
+		doc.body.appendChild(menu);
+
+		const rect = anchor.getBoundingClientRect();
+		const width = 200;
+		const left = Math.max(8, Math.min(rect.left, doc.documentElement.clientWidth - width - 8));
+		const top = Math.max(8, Math.min(rect.bottom + 4, doc.documentElement.clientHeight - 260));
+		menu.style.left = `${left}px`;
+		menu.style.top = `${top}px`;
+		menu.style.width = `${width}px`;
+
+		this.menuEl = menu;
+		this.menuCleanup.push(bindEscapeClose(menu, () => this.closeMenu()));
+		this.menuCleanup.push(bindOutsideClose(menu, () => this.closeMenu(), doc));
+		focusFirst(menu);
 	}
 
 	/* ------------------------------------------------------------------ */

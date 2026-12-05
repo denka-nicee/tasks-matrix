@@ -97,11 +97,11 @@ describe('TaskMatrixSettingTab — defaults (§6.3, §7.14)', () => {
 			expect((list as { onReorder?: unknown }).onReorder).toBeDefined();
 		}
 
+		// Домены задаются папками и `_domain.md`, страницы в настройках нет.
 		const page = definitions.find(
 			(definition) => (definition as { type?: string }).type === 'page',
 		);
-		expect(page).toBeDefined();
-		expect((page as { name?: string }).name).toBe(t('settings.section.domains'));
+		expect(page).toBeUndefined();
 	});
 });
 
@@ -271,23 +271,6 @@ describe('TaskMatrixSettingTab — no I/O in definitions (§7.14)', () => {
 		expect(createFolder).not.toHaveBeenCalled();
 		expect(create).not.toHaveBeenCalled();
 		expect(modify).not.toHaveBeenCalled();
-	});
-
-	it('constructs the domains page lazily; vault reads happen in display()', () => {
-		const { app, tab } = createHarness();
-		const definitions = tab.getSettingDefinitions();
-		const pageDefinition = definitions.find(
-			(definition) => (definition as { type?: string }).type === 'page',
-		) as unknown as { page: () => { display(): void } };
-
-		const read = vi.spyOn(app.vault, 'getAbstractFileByPath');
-
-		const page = pageDefinition.page();
-		expect(page).toBeInstanceOf(DomainsPage);
-		expect(read).not.toHaveBeenCalled();
-
-		page.display();
-		expect(read).toHaveBeenCalled();
 	});
 });
 

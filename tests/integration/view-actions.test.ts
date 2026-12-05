@@ -382,6 +382,23 @@ describe('вид — состояние и «+» в форме (FR-11, FR-16)', 
 		form.remove();
 	});
 
+	it('чип приоритета открывает быстрый выбор и пишет priority', async () => {
+		const { app, writes } = createApp();
+		const { view } = await openView(app, undefined, { ...task, priority: 'high' });
+
+		const chip = view.contentEl.querySelector('[data-action="priority"]') as HTMLButtonElement;
+		expect(chip).not.toBeNull();
+		chip.click();
+
+		const option = document.querySelector('[data-priority="medium"]') as HTMLButtonElement;
+		expect(option).not.toBeNull();
+		option.click();
+		await flush();
+
+		expect(writes).toHaveLength(1);
+		expect(writes[0]?.priority).toBe('medium');
+	});
+
 	it('drag&drop включает ручной порядок и пишет boost', async () => {
 		const { app, writes } = createApp();
 		const view = await openOrderedView(app, [

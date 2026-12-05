@@ -15,6 +15,9 @@ export const ru = {
 	'cmd.insert-properties': 'Вставить свойства',
 	'cmd.open-completed': 'Открыть завершённые',
 	'cmd.open-field-reference': 'Открыть справочник полей',
+	'cmd.open-guide': 'Открыть инструкцию',
+	'cmd.insert-list-item': 'Вставить пункт списка',
+	'cmd.new-task-title': 'Новая задача',
 
 	// Ribbon
 	'ribbon.dashboard': 'Открыть Task Matrix',

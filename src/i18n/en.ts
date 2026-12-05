@@ -15,6 +15,9 @@ export const en = {
 	'cmd.insert-properties': 'Insert properties',
 	'cmd.open-completed': 'Open completed',
 	'cmd.open-field-reference': 'Open field reference',
+	'cmd.open-guide': 'Open guide',
+	'cmd.insert-list-item': 'Insert list item',
+	'cmd.new-task-title': 'New task',
 
 	// Ribbon
 	'ribbon.dashboard': 'Open Task Matrix',

@@ -10,6 +10,9 @@ import * as path from 'node:path';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const SRC_DIR = path.join(__dirname, '..', '..', 'src');
 const RU_TS = path.join(SRC_DIR, 'i18n', 'ru.ts');
+// Guide content is generated user documentation, not UI strings; it carries
+// both locales in one template file.
+const GUIDE_TS = path.join(SRC_DIR, 'commands', 'open-guide.ts');
 const CYRILLIC = /[а-яёА-ЯЁ]/;
 
 describe('i18n — completeness (§7.11)', () => {
@@ -86,7 +89,7 @@ describe('i18n — no Cyrillic in sources outside ru dictionary (§7.11)', () =>
 	it('no Cyrillic characters in src sources except src/i18n/ru.ts', () => {
 		const files = collectTsFiles(SRC_DIR);
 		for (const file of files) {
-			if (file === RU_TS) continue;
+			if (file === RU_TS || file === GUIDE_TS) continue;
 			const content = fs.readFileSync(file, 'utf8');
 			expect(stripComments(content)).not.toMatch(CYRILLIC);
 		}

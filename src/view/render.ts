@@ -82,6 +82,50 @@ export function createFragment(): DocumentFragment {
 /* Блок домена                                                        */
 /* ------------------------------------------------------------------ */
 
+function renderDropZone(
+	container: HTMLElement,
+	actions: CardActions,
+	target: Task,
+	before: boolean,
+): void {
+	const zone = createEl('div', {
+		cls: `${PREFIX}-drop-zone`,
+		attr: { 'aria-hidden': 'true' },
+	});
+	zone.addEventListener('dragover', (event) => {
+		event.preventDefault();
+		zone.classList.add(`${PREFIX}-drop-zone--active`);
+	});
+	zone.addEventListener('dragleave', () => {
+		zone.classList.remove(`${PREFIX}-drop-zone--active`);
+	});
+	zone.addEventListener('drop', (event) => {
+		event.preventDefault();
+		zone.classList.remove(`${PREFIX}-drop-zone--active`);
+		const draggedId =
+			event.dataTransfer?.getData('application/x-task-matrix') ||
+			event.dataTransfer?.getData('text/plain');
+		if (!draggedId || draggedId === target.id) return;
+		actions.onDropTask?.(draggedId, target, before);
+	});
+	container.appendChild(zone);
+}
+
+/** Карточки с зонами вставки сверху и снизу (перетаскивание в начало/конец). */
+function renderCardSequence(
+	container: HTMLElement,
+	tasks: Task[],
+	actions: CardActions,
+): void {
+	const first = tasks[0];
+	const last = tasks[tasks.length - 1];
+	if (actions.onDropTask && first !== undefined) renderDropZone(container, actions, first, true);
+	for (const task of tasks) {
+		renderTaskCard(container, task, actions);
+	}
+	if (actions.onDropTask && last !== undefined) renderDropZone(container, actions, last, false);
+}
+
 function renderDomainBlock(
 	container: HTMLElement,
 	domainId: string,
@@ -92,9 +136,7 @@ function renderDomainBlock(
 	const title = createEl('h3', { cls: `${PREFIX}-domain-title`, text: domainId });
 	block.appendChild(title);
 	const cards = createEl('div', { cls: `${PREFIX}-domain-cards` });
-	for (const task of tasks) {
-		renderTaskCard(cards, task, actions);
-	}
+	renderCardSequence(cards, tasks, actions);
 	block.appendChild(cards);
 	container.appendChild(block);
 }
@@ -145,9 +187,7 @@ function renderMatrix(
 				renderDomainBlock(quadrant, domainId, domainTasks, actions);
 			}
 		} else {
-			for (const task of quadrantTasks) {
-				renderTaskCard(quadrant, task, actions);
-			}
+			renderCardSequence(quadrant, quadrantTasks, actions);
 		}
 		grid.appendChild(quadrant);
 	}
@@ -171,9 +211,7 @@ function renderList(container: HTMLElement, tasks: Task[], state: ViewState, act
 			renderDomainBlock(list, domainId, domainTasks, actions);
 		}
 	} else {
-		for (const task of tasks) {
-			renderTaskCard(list, task, actions);
-		}
+		renderCardSequence(list, tasks, actions);
 	}
 	container.appendChild(list);
 }

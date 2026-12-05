@@ -3,8 +3,11 @@
 An Obsidian plugin that turns ordinary Markdown files into an Eisenhower matrix and auto-ordered task lists. No databases, no proprietary formats — tasks stay in your vault as plain Markdown.
 
 - **Four views** — matrix or list, with or without domain grouping.
+- **Eisenhower quadrants** — Do now / Schedule / Delegate / Eliminate.
 - **Automatic quadrant** — derived from priority and due date; manual override per task.
-- **Automatic ordering** — priority, urgency, domain weights and effort feed one score; move tasks up or down with a `boost` that survives reloads.
+- **Automatic ordering** — priority, urgency, domain weights and effort feed one score; drag a card or use Move up/down to pin a manual order, switch Auto/Manual without losing it, and reset it in one click.
+- **Free-form effort** — type `90m`, `2h`, `1.5h`, `1h30m`, `45`, `1:30`; no preset dictionary.
+- **Domains are folders** — the first two folder levels under the tasks root define domains and subdomains; `_domain.md` holds weight, icon and defaults.
 - **Two task formats** — a note (`type: task`) or a checkbox item in a list file (`type: list`).
 - **Safe writes** — only the target field is touched; external edits are detected and never overwritten.
 - **Desktop and mobile** — responsive layout, actions available from a menu (button, right click, long press).
@@ -23,8 +26,10 @@ Requires Obsidian **1.13.0** or newer.
 ## Getting started
 
 1. Set **Tasks root folder** in *Settings → Task Matrix → General* (for example `Tasks`).
-2. Create a folder per domain inside it, for example `Tasks/Work`.
-3. Add tasks — either run the **Add task** command or press `+` in the dashboard.
+2. Create a folder per domain inside it, for example `Tasks/Work`. Domains are just folders; there is no separate domain editor.
+3. Add tasks — run **Add task**, press **New task** in the dashboard, or use **Insert list item** in a list file.
+
+New notes created inside the tasks root automatically get the task frontmatter (`type`, `status`, `priority`, `due`, `effort`, `energy`). Run **Open guide** to write `_Task Matrix.md` with the full explanation.
 
 ### Task as a note
 
@@ -65,6 +70,8 @@ Parameter names are accepted in English and Russian. The language of a list file
 | --- | --- |
 | Open dashboard | Opens or focuses the Task Matrix view |
 | Add task | Creates a task note or a list item |
+| Insert list item | Inserts a checkbox item with task parameters at the cursor |
+| Open guide | Writes `_Task Matrix.md` with setup, quadrants and formats |
 | Make task | Converts the active note into a task and moves it into the tasks root |
 | Insert properties | Adds missing task keys to the active file's frontmatter |
 | Open field reference | Writes `_Task Matrix Fields.md` with every supported key |
@@ -73,7 +80,7 @@ Parameter names are accepted in English and Russian. The language of a list file
 
 - **General** — tasks root, interface language, default format, default list file.
 - **Scoring** — priority and urgency weights, urgency window, effort exponent, energy direction and strength.
-- **Dictionaries** — priorities, efforts and energies with their scores/hours/values.
+- **Dictionaries** — priorities and energies with their scores/values. Effort is free-form minutes/hours.
 - **Domains** — domains, weights, icons and subdomains; `_domain.md` stores per-domain defaults.
 
 Every scoring coefficient is configurable. With `energyStrength` at `0` and `effortExponent` at `0`, ordering is priority plus urgency only.

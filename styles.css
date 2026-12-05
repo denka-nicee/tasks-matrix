@@ -53,10 +53,11 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	color: var(--text-normal);
 }
 
-.task-matrix-segment--active {
-	color: var(--text-normal);
-	background: var(--background-primary);
-	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+.task-matrix-panel .task-matrix-segment--active,
+.task-matrix-panel .task-matrix-segment--active:hover {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+	box-shadow: none;
 	font-weight: 600;
 }
 
@@ -83,9 +84,10 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	background: var(--background-modifier-hover);
 }
 
-.task-matrix-tab--active {
-	color: var(--text-normal);
-	background: var(--background-modifier-active-hover);
+.task-matrix-panel .task-matrix-tab--active,
+.task-matrix-panel .task-matrix-tab--active:hover {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
 	font-weight: 600;
 }
 
@@ -394,9 +396,12 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	opacity: 0.5;
 }
 
-.task-matrix-card--drop-target {
-	outline: 2px dashed var(--interactive-accent);
-	outline-offset: 2px;
+.task-matrix-card--drop-before {
+	border-top: 2px solid var(--interactive-accent);
+}
+
+.task-matrix-card--drop-after {
+	border-bottom: 2px solid var(--interactive-accent);
 }
 
 .task-matrix-menu-status {
@@ -437,6 +442,18 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	color: var(--text-on-accent);
 	background: var(--interactive-accent);
 	border-color: var(--interactive-accent);
+}
+
+.task-matrix-drop-zone {
+	height: 10px;
+	margin: -2px 0;
+	border-radius: 4px;
+}
+
+.task-matrix-drop-zone--active {
+	height: 3px;
+	margin: 4px 0;
+	background: var(--interactive-accent);
 }
 
 /* ------------------------------------------------------------------ */

@@ -8,8 +8,8 @@
  *   open dashboard views (`settings-page.ts`).
  * - Dictionaries are `type: 'list'`; adding opens a modal, editing/deleting/
  *   reordering persist immediately.
- * - Domains are a `type: 'page'` rendered by `DomainsPage` (vault I/O happens
- *   in that page's `display()`).
+ * - Domains are configured by folders and `_domain.md` in the vault; the
+ *   settings tab does not create them.
  */
 
 import { Notice, PluginSettingTab } from 'obsidian';
@@ -264,16 +264,6 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 			},
 			this.dictionaryList('priorities'),
 			this.dictionaryList('energies'),
-			{
-				type: 'page',
-				name: t('settings.section.domains'),
-				page: () =>
-					new DomainsPage({
-						app: this.app,
-						getRoot: () => this.settings.tasksRoot,
-						onChange: () => refreshDashboard(this.app),
-					}),
-			},
 		];
 	}
 

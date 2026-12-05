@@ -34,6 +34,9 @@ import { openFieldReference } from '../commands/open-field-reference.js';
 import { insertProperties } from '../commands/insert-properties.js';
 import { openTaskForm } from '../ui/task-form.js';
 import { TaskMatrixSettingTab } from '../settings/task-matrix-tab.js';
+import { applyTaskTemplate, isInsideTasksRoot } from '../data/template.js';
+import { openGuide } from '../commands/open-guide.js';
+import { TaskParamSuggest, currentLocale, defaultParamLines } from '../editor/param-suggest.js';
 
 export default class TaskMatrixPlugin extends Plugin {
 	settings!: TaskMatrixSettings;
@@ -41,6 +44,10 @@ export default class TaskMatrixPlugin extends Plugin {
 
 	/** Отписка от событий хранилища (`TaskStore.observe`). */
 	private unsubscribeStore?: () => void;
+	/** Обработчик создания файлов для автошаблона. */
+	private readonly onCreateFile = (file: unknown): void => {
+		void this.applyTemplate(file);
+	};
 
 	async onload(): Promise<void> {
 		this.settings = await loadSettings(this);
@@ -115,8 +122,46 @@ export default class TaskMatrixPlugin extends Plugin {
 			},
 		});
 
+		this.addCommand({
+			id: 'open-guide',
+			name: t('cmd.open-guide'),
+			callback: () => {
+				void openGuide(this.app, this.settings).then(() => this.refreshViews());
+			},
+		});
+
+		this.addCommand({
+			id: 'insert-list-item',
+			name: t('cmd.insert-list-item'),
+			editorCallback: (editor) => {
+				const lines = [
+					`- [ ] ${t('cmd.new-task-title')}`,
+					...defaultParamLines(currentLocale()),
+				];
+				editor.replaceSelection(`${lines.join('\n')}\n`);
+			},
+		});
+
+		this.registerEditorSuggest(new TaskParamSuggest(this.app, () => this.settings));
+
 		// События хранилища: дебаунс 250 мс, инвалидация кэша + перерисовка (§7.12, FR-22).
 		this.unsubscribeStore = this.store.observe(this.app);
+		this.app.vault.on('create', this.onCreateFile);
+	}
+
+	/** Автошаблон для новых заметок внутри корня задач (§7.10). */
+	private async applyTemplate(file: unknown): Promise<void> {
+		if (!(file instanceof TFile)) return;
+		if (!isInsideTasksRoot(file.path, this.settings.tasksRoot)) return;
+		try {
+			const changed = await applyTaskTemplate(this.app, file);
+			if (changed) {
+				this.store.invalidateFile(file.path);
+				this.refreshViews();
+			}
+		} catch (error) {
+			console.error(`Task Matrix: failed to apply template to ${file.path}`, error);
+		}
 	}
 
 	/* ------------------------------------------------------------------ */
@@ -192,6 +237,7 @@ export default class TaskMatrixPlugin extends Plugin {
 	}
 
 	onunload(): void {
+		this.app.vault.off('create', this.onCreateFile);
 		this.unsubscribeStore?.();
 		this.unsubscribeStore = undefined;
 		this.detachViewLeaves();

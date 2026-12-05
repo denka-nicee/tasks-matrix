@@ -47,6 +47,20 @@ export interface Command {
 	callback?: () => unknown;
 }
 
+/** Minimal EditorSuggest runtime for tests (editor suggestions are no-op). */
+export class EditorSuggest<T> {
+	app: unknown;
+	context: unknown = null;
+
+	constructor(app: unknown) {
+		this.app = app;
+	}
+
+	close(): void {
+		// no-op
+	}
+}
+
 /**
  * Runtime base for settings tabs. The real editor types live in the `obsidian`
  * package; this class exists so tests can instantiate plugin setting tabs.
@@ -158,6 +172,10 @@ export class Plugin extends Component {
 	}
 
 	addSettingTab(_settingTab: PluginSettingTab): void {
+		// no-op
+	}
+
+	registerEditorSuggest(_suggest: unknown): void {
 		// no-op
 	}
 
