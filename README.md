@@ -1,46 +1,116 @@
-# Task Matrix — код
+# Task Matrix
 
-Плагин Obsidian для задач: матрица Эйзенхауэра и список, автоопределение квадранта и автоупорядочивание. Данные — обычные Markdown-файлы хранилища.
+An Obsidian plugin that turns ordinary Markdown files into an Eisenhower matrix and auto-ordered task lists. No databases, no proprietary formats — tasks stay in your vault as plain Markdown.
 
-Репозиторий кода — эта папка (`tasks-matrix/`). Документация — соседний репозиторий `../Docs/taskMatrixDocs/`.
+- **Four views** — matrix or list, with or without domain grouping.
+- **Automatic quadrant** — derived from priority and due date; manual override per task.
+- **Automatic ordering** — priority, urgency, domain weights and effort feed one score; move tasks up or down with a `boost` that survives reloads.
+- **Two task formats** — a note (`type: task`) or a checkbox item in a list file (`type: list`).
+- **Safe writes** — only the target field is touched; external edits are detected and never overwritten.
+- **Desktop and mobile** — responsive layout, actions available from a menu (button, right click, long press).
+- **English and Russian UI** — switchable in settings, without rewriting existing files.
 
-## Статус
+Requires Obsidian **1.13.0** or newer.
 
-Каркас на официальном шаблоне `obsidian-sample-plugin`; реализация не начата.
+## Installation
 
-## Быстрый старт
+### Manual
+
+1. Download `main.js`, `manifest.json` and `styles.css` from the latest release.
+2. Put them into `<vault>/.obsidian/plugins/task-matrix/`.
+3. Enable **Task Matrix** in *Settings → Community plugins*.
+
+## Getting started
+
+1. Set **Tasks root folder** in *Settings → Task Matrix → General* (for example `Tasks`).
+2. Create a folder per domain inside it, for example `Tasks/Work`.
+3. Add tasks — either run the **Add task** command or press `+` in the dashboard.
+
+### Task as a note
+
+```markdown
+---
+type: task
+priority: high
+due: 2026-12-20
+effort: 1h
+energy: high
+status: todo
+---
+
+Free-form body. The first paragraph is shown as a tooltip on the card.
+```
+
+The domain comes from the folder path: `Tasks/Work/Report.md` belongs to the `Work` domain. Deeper folders are subdomains.
+
+### Task as a list item
+
+```markdown
+---
+type: list
+---
+
+- [ ] Prepare report
+    - Priority: high
+    - Due: 20.12.2026
+    - Effort: 1h
+    - Energy: high
+```
+
+Parameter names are accepted in English and Russian. The language of a list file is detected from its existing keys, so files are never rewritten when the UI language changes.
+
+## Commands
+
+| Command | What it does |
+| --- | --- |
+| Open dashboard | Opens or focuses the Task Matrix view |
+| Add task | Creates a task note or a list item |
+| Make task | Converts the active note into a task and moves it into the tasks root |
+| Insert properties | Adds missing task keys to the active file's frontmatter |
+| Open field reference | Writes `_Task Matrix Fields.md` with every supported key |
+
+## Settings
+
+- **General** — tasks root, interface language, default format, default list file.
+- **Scoring** — priority and urgency weights, urgency window, effort exponent, energy direction and strength.
+- **Dictionaries** — priorities, efforts and energies with their scores/hours/values.
+- **Domains** — domains, weights, icons and subdomains; `_domain.md` stores per-domain defaults.
+
+Every scoring coefficient is configurable. With `energyStrength` at `0` and `effortExponent` at `0`, ordering is priority plus urgency only.
+
+## Privacy
+
+The plugin works entirely offline. It uses only Obsidian and browser APIs — no network requests, no telemetry, no external services. Only files inside the tasks root folder are read.
+
+## Development
 
 ```sh
 npm install
-npm run dev     # сборка main.js в watch-режиме
-npm run build   # прод-сборка + tsc
-npm run lint    # eslint + eslint-plugin-obsidianmd
+npm run dev       # watch build of main.js
+npm run build     # production build + typecheck
+npm run test:run  # unit and integration tests
+npm run lint      # eslint + eslint-plugin-obsidianmd
 ```
 
-Для запуска скопируйте `main.js`, `manifest.json`, `styles.css` в
-`<vault>/.obsidian/plugins/task-matrix/` отдельного dev-хранилища и включите плагин.
+Copy `main.js`, `manifest.json` and `styles.css` into `<vault>/.obsidian/plugins/task-matrix/` of a separate development vault.
 
-## Структура
-
-```text
-tasks-matrix/
-├── .gitignore
-├── README.md
-├── src/
-│   ├── main/        # вход плагина, жизненный цикл, регистрация вида и команд
-│   ├── model/       # единая модель Task, нормализация заметки и пункта списка
-│   ├── data/        # чтение хранилища и безопасная запись в Markdown
-│   ├── core/        # квадрант, оценка, веса, порядок, boost
-│   ├── view/        # ItemView: матрица, список, вкладка завершённых
-│   ├── ui/          # карточки, тулбар, формы, контекстное меню
-│   ├── settings/    # настройки, домены, справочники, веса
-│   ├── commands/    # команды и «Сделать задачей»
-│   └── i18n/        # словари en/ru
-└── tests/
-    ├── unit/
-    └── integration/
+```
+src/
+├── main/      # plugin lifecycle, view and command registration
+├── model/     # Task model, settings types, defaults
+├── data/      # vault scan, parse cache, targeted writes
+├── core/      # quadrant, scoring, domains, ordering, boost
+├── view/      # ItemView, dashboard render, completed tab, reorder
+├── ui/        # cards, panel, menu, forms, a11y helpers, description
+├── settings/  # settings tab, settings page, domains page
+├── commands/  # commands and "Make task"
+└── i18n/      # en/ru dictionaries
 ```
 
-## Слои
+## Release
 
-`data` → `model` → `core` → `view`/`ui` → `data` (запись). Локализация (`i18n`) и настройки доступны всем слоям.
+Releases are cut from tags. The release workflow attaches `main.js`, `manifest.json` and `styles.css`; `main.js` is never committed.
+
+## License
+
+[MIT](LICENSE)

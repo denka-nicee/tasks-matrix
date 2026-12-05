@@ -1,0 +1,402 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+	App,
+	TFile,
+	TFolder,
+	type Plugin,
+	type WorkspaceLeaf,
+} from 'obsidian';
+
+import { DEFAULT_SETTINGS } from '../../src/model/defaults.js';
+import type { DomainDef, TaskMatrixSettings } from '../../src/model/types.js';
+import { setLocale, t } from '../../src/i18n/index.js';
+import {
+	DomainsPage,
+	addDomain,
+	listDomains,
+	saveDomain,
+	serializeDomainFile,
+} from '../../src/settings/domain-page.js';
+import {
+	TaskMatrixSettingTab,
+	type DictionaryEntry,
+} from '../../src/settings/task-matrix-tab.js';
+
+interface Harness {
+	app: App;
+	plugin: Plugin & { settings: TaskMatrixSettings };
+	tab: TaskMatrixSettingTab;
+	saves: TaskMatrixSettings[];
+}
+
+function createHarness(
+	initial: TaskMatrixSettings = structuredClone(DEFAULT_SETTINGS),
+): Harness {
+	const saves: TaskMatrixSettings[] = [];
+	const plugin = {
+		settings: initial,
+		saveData: async (data: TaskMatrixSettings): Promise<void> => {
+			saves.push(data);
+		},
+	} as unknown as Plugin & { settings: TaskMatrixSettings };
+	const app = new App();
+	const tab = new TaskMatrixSettingTab(app, plugin);
+	return { app, plugin, tab, saves };
+}
+
+function addDashboardLeaf(app: App): ReturnType<typeof vi.fn> {
+	const refresh = vi.fn();
+	(app.workspace as unknown as { leaves: WorkspaceLeaf[] }).leaves.push({
+		view: { getViewType: () => 'task-matrix-view', refresh },
+	} as unknown as WorkspaceLeaf);
+	return refresh;
+}
+
+describe('TaskMatrixSettingTab — defaults (§6.3, §7.14)', () => {
+	beforeEach(() => setLocale('en'));
+	afterEach(() => setLocale('en'));
+
+	it('reads default values through control keys', () => {
+		const { tab } = createHarness();
+
+		expect(tab.getControlValue('tasksRoot')).toBe('Tasks');
+		expect(tab.getControlValue('locale')).toBe('auto');
+		expect(tab.getControlValue('defaultFormat')).toBe('note');
+		expect(tab.getControlValue('defaultListFile')).toBeNull();
+		expect(tab.getControlValue('urgentWithinDays')).toBe(3);
+		expect(tab.getControlValue('urgencyHorizonDays')).toBe(14);
+		expect(tab.getControlValue('scoring.priorityWeight')).toBe(1);
+		expect(tab.getControlValue('scoring.energyDirection')).toBe('preferHigh');
+		expect(tab.getControlValue('scoring.missing')).toBeUndefined();
+	});
+
+	it('builds declarative definitions: groups, dictionary lists and domains page', () => {
+		const { tab } = createHarness();
+		const definitions = tab.getSettingDefinitions();
+
+		const groups = definitions.filter(
+			(definition) => (definition as { type?: string }).type === 'group',
+		);
+		expect(groups.map((group) => (group as { heading?: string }).heading)).toEqual([
+			t('settings.section.general'),
+			t('settings.section.scoring'),
+		]);
+
+		const lists = definitions.filter(
+			(definition) => (definition as { type?: string }).type === 'list',
+		);
+		expect(lists.map((list) => (list as { heading?: string }).heading)).toEqual([
+			t('card.meta.priority'),
+			t('card.meta.effort'),
+			t('card.meta.energy'),
+		]);
+		for (const list of lists) {
+			const items = (list as { items?: unknown[] }).items ?? [];
+			expect(items.length).toBeGreaterThan(0);
+			expect((list as { addItem?: unknown }).addItem).toBeDefined();
+			expect((list as { onDelete?: unknown }).onDelete).toBeDefined();
+			expect((list as { onReorder?: unknown }).onReorder).toBeDefined();
+		}
+
+		const page = definitions.find(
+			(definition) => (definition as { type?: string }).type === 'page',
+		);
+		expect(page).toBeDefined();
+		expect((page as { name?: string }).name).toBe(t('settings.section.domains'));
+	});
+});
+
+describe('TaskMatrixSettingTab — persistence (§6.3, §7.14)', () => {
+	beforeEach(() => setLocale('en'));
+	afterEach(() => setLocale('en'));
+
+	it('writes changes into settings and persists through saveData', async () => {
+		const { tab, plugin, saves } = createHarness();
+
+		await tab.setControlValue('tasksRoot', 'Work');
+		await tab.setControlValue('scoring.effortExponent', 0.5);
+		await tab.setControlValue('scoring.energyStrength', 0.75);
+		await tab.setControlValue('locale', 'ru');
+
+		expect(plugin.settings.tasksRoot).toBe('Work');
+		expect(plugin.settings.scoring.effortExponent).toBe(0.5);
+		expect(plugin.settings.scoring.energyStrength).toBe(0.75);
+		expect(plugin.settings.locale).toBe('ru');
+		expect(saves).toHaveLength(4);
+		expect(saves.at(-1)).toBe(plugin.settings);
+	});
+
+	it('normalizes an empty default list file to null', async () => {
+		const { tab, plugin } = createHarness({
+			...structuredClone(DEFAULT_SETTINGS),
+			defaultListFile: 'Tasks/inbox.md',
+		});
+
+		expect(tab.getControlValue('defaultListFile')).toBe('Tasks/inbox.md');
+		await tab.setControlValue('defaultListFile', '');
+		expect(plugin.settings.defaultListFile).toBeNull();
+	});
+
+	it('refreshes open dashboard views on change', async () => {
+		const { app, tab } = createHarness();
+		const refresh = addDashboardLeaf(app);
+
+		await tab.setControlValue('scoring.priorityWeight', 2);
+
+		expect(refresh).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('TaskMatrixSettingTab — dictionaries (§7.14)', () => {
+	beforeEach(() => setLocale('en'));
+	afterEach(() => setLocale('en'));
+
+	it('adds, edits, reorders and deletes entries, persisting each change', async () => {
+		const { tab, plugin, saves } = createHarness();
+		const priorityCount = plugin.settings.priorities.length;
+		const effortCount = plugin.settings.efforts.length;
+
+		const critical: DictionaryEntry = {
+			id: 'critical',
+			score: 30,
+			label: 'Critical',
+		};
+		await tab.addEntry('priorities', critical);
+		expect(plugin.settings.priorities).toHaveLength(priorityCount + 1);
+		expect(plugin.settings.priorities.at(-1)).toEqual(critical);
+
+		await tab.updateEntry('priorities', priorityCount, {
+			label: 'Urgent',
+			value: 40,
+		});
+		expect(plugin.settings.priorities.at(-1)).toMatchObject({
+			label: 'Urgent',
+			score: 40,
+		});
+
+		await tab.updateEntry('priorities', priorityCount, { label: '' });
+		expect(plugin.settings.priorities.at(-1)).toEqual({
+			id: 'critical',
+			score: 40,
+			label: undefined,
+		});
+
+		await tab.reorderEntry('priorities', 0, 1);
+		expect(plugin.settings.priorities[1]?.id).toBe(
+			DEFAULT_SETTINGS.priorities[0]?.id,
+		);
+
+		await tab.deleteEntry('efforts', 0);
+		expect(plugin.settings.efforts).toHaveLength(effortCount - 1);
+		expect(plugin.settings.efforts[0]?.id).toBe(
+			DEFAULT_SETTINGS.efforts[1]?.id,
+		);
+
+		const peak: DictionaryEntry = { id: 'peak', value: 0.75, label: 'Peak' };
+		await tab.addEntry('energies', peak);
+		expect(plugin.settings.energies.at(-1)).toEqual(peak);
+
+		expect(saves).toHaveLength(6);
+		expect(saves.at(-1)).toBe(plugin.settings);
+	});
+
+	it('ignores out-of-range mutations and no-op reorders', async () => {
+		const { tab, plugin, saves } = createHarness();
+
+		await tab.deleteEntry('priorities', 999);
+		await tab.updateEntry('priorities', -1, { value: 1 });
+		await tab.reorderEntry('priorities', 0, 0);
+
+		expect(plugin.settings.priorities).toEqual(DEFAULT_SETTINGS.priorities);
+		expect(saves).toHaveLength(0);
+	});
+
+	it('maps the numeric field per dictionary: score, hours, value', async () => {
+		const { tab, plugin } = createHarness();
+
+		await tab.updateEntry('priorities', 0, { value: 21 });
+		await tab.updateEntry('efforts', 0, { value: 0.1 });
+		await tab.updateEntry('energies', 0, { value: 0.25 });
+
+		expect(plugin.settings.priorities[0]?.score).toBe(21);
+		expect(plugin.settings.efforts[0]?.hours).toBe(0.1);
+		expect(plugin.settings.energies[0]?.value).toBe(0.25);
+	});
+
+	it('rejects adding an entry whose id is already used', async () => {
+		const { tab, plugin, saves } = createHarness();
+		const existingId = plugin.settings.priorities[0]?.id ?? '';
+		const counts = {
+			priorities: plugin.settings.priorities.length,
+			efforts: plugin.settings.efforts.length,
+			energies: plugin.settings.energies.length,
+		};
+
+		const addedPriority = await tab.addEntry('priorities', {
+			id: existingId,
+			score: 99,
+		});
+		const addedEffort = await tab.addEntry('efforts', {
+			id: plugin.settings.efforts[0]?.id ?? '',
+			hours: 99,
+		});
+		const addedEnergy = await tab.addEntry('energies', {
+			id: plugin.settings.energies[0]?.id ?? '',
+			value: 99,
+		});
+
+		expect(addedPriority).toBe(false);
+		expect(addedEffort).toBe(false);
+		expect(addedEnergy).toBe(false);
+		expect(plugin.settings.priorities).toHaveLength(counts.priorities);
+		expect(plugin.settings.efforts).toHaveLength(counts.efforts);
+		expect(plugin.settings.energies).toHaveLength(counts.energies);
+		expect(saves).toHaveLength(0);
+	});
+
+	it('rejects an entry with a blank id', async () => {
+		const { tab, plugin, saves } = createHarness();
+
+		const added = await tab.addEntry('priorities', { id: '  ', score: 1 });
+
+		expect(added).toBe(false);
+		expect(plugin.settings.priorities).toEqual(DEFAULT_SETTINGS.priorities);
+		expect(saves).toHaveLength(0);
+	});
+});
+
+describe('TaskMatrixSettingTab — no I/O in definitions (§7.14)', () => {
+	beforeEach(() => setLocale('en'));
+	afterEach(() => setLocale('en'));
+
+	it('getSettingDefinitions reads no vault and writes nothing', () => {
+		const { app, tab } = createHarness();
+		const vault = app.vault;
+		const read = vi.spyOn(vault, 'getAbstractFileByPath');
+		const readFile = vi.spyOn(vault, 'read');
+		const createFolder = vi.spyOn(vault, 'createFolder');
+		const create = vi.spyOn(vault, 'create');
+		const modify = vi.spyOn(vault, 'modify');
+
+		tab.getSettingDefinitions();
+
+		expect(read).not.toHaveBeenCalled();
+		expect(readFile).not.toHaveBeenCalled();
+		expect(createFolder).not.toHaveBeenCalled();
+		expect(create).not.toHaveBeenCalled();
+		expect(modify).not.toHaveBeenCalled();
+	});
+
+	it('constructs the domains page lazily; vault reads happen in display()', () => {
+		const { app, tab } = createHarness();
+		const definitions = tab.getSettingDefinitions();
+		const pageDefinition = definitions.find(
+			(definition) => (definition as { type?: string }).type === 'page',
+		) as unknown as { page: () => { display(): void } };
+
+		const read = vi.spyOn(app.vault, 'getAbstractFileByPath');
+
+		const page = pageDefinition.page();
+		expect(page).toBeInstanceOf(DomainsPage);
+		expect(read).not.toHaveBeenCalled();
+
+		page.display();
+		expect(read).toHaveBeenCalled();
+	});
+});
+
+describe('Domains page — vault writes (§7.14, §6.2)', () => {
+	function makeApp(): App {
+		return new App();
+	}
+
+	// Runtime classes come from the Vitest Obsidian mock (aliased); the real
+	// `obsidian` types declare these constructors without arguments.
+	const makeFolder = (path: string): TFolder =>
+		new (TFolder as unknown as new (path: string) => TFolder)(path);
+	const makeFile = (path: string): TFile =>
+		new (TFile as unknown as new (path: string) => TFile)(path);
+
+	function seedRoot(app: App, children: TFolder[] = []): TFolder {
+		const root = makeFolder('Tasks');
+		root.children = children;
+		(
+			app.vault as unknown as { abstractFileByPath: Map<string, TFolder> }
+		).abstractFileByPath.set('Tasks', root);
+		return root;
+	}
+
+	it('lists first-level folders and root files as inbox', () => {
+		const app = makeApp();
+		const work = makeFolder('Tasks/work');
+		seedRoot(app, [work, makeFile('Tasks/inbox.md') as unknown as TFolder]);
+
+		const domains = listDomains(app, 'Tasks');
+
+		expect(domains.map((domain) => domain.id).sort()).toEqual(['inbox', 'work']);
+	});
+
+	it('addDomain creates the folder and writes _domain.md', async () => {
+		const app = makeApp();
+		const createFolder = vi.spyOn(app.vault, 'createFolder');
+		const create = vi.spyOn(app.vault, 'create');
+
+		const domain = await addDomain(app, 'Tasks', 'work', 'Work');
+
+		expect(domain).toMatchObject({ id: 'work', label: 'Work', weight: 0 });
+		expect(createFolder).toHaveBeenCalledWith('Tasks');
+		expect(createFolder).toHaveBeenCalledWith('Tasks/work');
+		expect(create).toHaveBeenCalledWith(
+			'Tasks/work/_domain.md',
+			expect.stringContaining('weight: 0'),
+		);
+	});
+
+	it('adding a subdomain persists it into _domain.md', async () => {
+		const app = makeApp();
+		const create = vi.spyOn(app.vault, 'create');
+		const domain: DomainDef = {
+			id: 'work',
+			label: 'Work',
+			weight: 2,
+			subdomains: [{ id: 'bpms', label: 'BPMS', weight: 1 }],
+			defaults: {},
+		};
+
+		await saveDomain(app, 'Tasks', domain);
+
+		const written = create.mock.calls[0]?.[1] ?? '';
+		expect(written).toContain('subdomains:');
+		expect(written).toContain('id: "bpms"');
+		expect(written).toContain('weight: 1');
+	});
+
+	it('serializes an empty domain with explicit empty collections', () => {
+		const content = serializeDomainFile({
+			id: 'work',
+			label: 'Work',
+			weight: 0,
+			subdomains: [],
+			defaults: {},
+		});
+
+		expect(content).toContain('subdomains: []');
+		expect(content).toContain('defaults: {}');
+	});
+
+	it('does not overwrite an existing _domain.md when re-adding its id', async () => {
+		const app = makeApp();
+		const existing = makeFile('Tasks/work/_domain.md');
+		(
+			app.vault as unknown as { abstractFileByPath: Map<string, unknown> }
+		).abstractFileByPath.set(existing.path, existing);
+		const create = vi.spyOn(app.vault, 'create');
+		const modify = vi.spyOn(app.vault, 'modify');
+
+		const domain = await addDomain(app, 'Tasks', 'work', 'Other');
+
+		expect(domain).toBeNull();
+		expect(create).not.toHaveBeenCalled();
+		expect(modify).not.toHaveBeenCalled();
+	});
+});

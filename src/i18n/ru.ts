@@ -1,0 +1,103 @@
+export const ru = {
+	// View (§6.5, §7.8)
+	'view.title': 'Матрица задач',
+	'view.tab.active': 'Активные',
+	'view.tab.completed': 'Завершённые',
+	'view.empty.title': 'Нет задач',
+	'view.empty.hint': 'Создайте первую задачу через "+".',
+	'view.empty.no-root': 'Корневая папка задач не задана',
+	'view.empty.no-root-hint': 'Задайте её в Настройки → Основные.',
+
+	// Commands (§6.5)
+	'cmd.open-dashboard': 'Открыть дашборд',
+	'cmd.add-task': 'Добавить задачу',
+	'cmd.make-task': 'Сделать задачей',
+	'cmd.insert-properties': 'Вставить свойства',
+	'cmd.open-completed': 'Открыть завершённые',
+	'cmd.open-field-reference': 'Открыть справочник полей',
+
+	// Ribbon
+	'ribbon.dashboard': 'Открыть Task Matrix',
+
+	// Card menu / buttons (§7.8, FR-14)
+	'menu.open': 'Открыть',
+	'menu.source': 'Открыть источник',
+	'menu.edit': 'Изменить',
+	'menu.priority': 'Приоритет',
+	'menu.quadrant': 'Квадрант',
+	'menu.move-up': 'Выше',
+	'menu.move-down': 'Ниже',
+	'menu.reset-boost': 'Сбросить поправку',
+	'menu.status': 'Статус',
+	'menu.return-auto': 'Вернуть автоматический квадрант',
+
+	// Statuses
+	'status.todo': 'К сделать',
+	'status.doing': 'В процессе',
+	'status.done': 'Завершено',
+	'status.canceled': 'Отменено',
+
+	// Settings (§7.14)
+	'settings.title': 'Настройки',
+	'settings.section.general': 'Основные',
+	'settings.section.scoring': 'Скоринг',
+	'settings.section.dictionaries': 'Словари',
+	'settings.section.domains': 'Домены',
+	'settings.tasks-root': 'Корневая папка задач',
+	'settings.locale': 'Язык',
+	'settings.default-format': 'Формат по умолчанию',
+	'settings.default-list-file': 'Файл списка по умолчанию',
+	'settings.priority-weight': 'Вес приоритета',
+	'settings.urgency-weight': 'Вес срочности',
+	'settings.urgent-within-days': 'Срочно в течение дней',
+	'settings.urgency-horizon-days': 'Горизонт срочности, дней',
+	'settings.effort-exponent': 'Показатель трудозатрат',
+	'settings.energy-direction': 'Направление энергии',
+	'settings.energy-strength': 'Сила энергии',
+	'settings.locale.auto': 'Авто',
+	'settings.locale.en': 'Английский',
+	'settings.locale.ru': 'Русский',
+	'settings.format.note': 'Заметка',
+	'settings.format.list': 'Список',
+	'settings.energy-direction.prefer-high': 'Предпочитать высокую',
+	'settings.energy-direction.prefer-low': 'Предпочитать низкую',
+
+	// Notices (§7.13)
+	'notice.saved': 'Сохранено',
+	'notice.conflict': 'Файл "{name}" изменён извне; изменения отменены.',
+	'notice.error': 'Ошибка сохранения файла.',
+	'notice.language-changed': 'Названия команд обновятся после перезапуска Obsidian.',
+
+	// Dashboard panel / card (§7.8, FR-11…FR-13)
+	'panel.toggle.quadrants': 'Квадранты',
+	'panel.toggle.group-by-domain': 'Группировка по доменам',
+	'panel.button.add': '+',
+	'card.meta.priority': 'Приоритет',
+	'card.meta.due': 'Срок',
+	'card.meta.effort': 'Трудозатраты',
+	'card.meta.energy': 'Энергия',
+	'card.quadrant.auto': 'авто',
+	'card.quadrant.manual': 'ручной',
+	'card.quadrant.q1': 'Q1',
+	'card.quadrant.q2': 'Q2',
+	'card.quadrant.q3': 'Q3',
+	'card.quadrant.q4': 'Q4',
+	'card.badge.boost': 'поправка',
+	'card.button.source': 'Источник',
+	'card.button.menu': 'Действия',
+	'card.subtasks': 'Подзадачи',
+
+	// Create form (§7.10, FR-16)
+	'form.title': 'Создать задачу',
+	'form.field.title': 'Название',
+	'form.field.format': 'Формат',
+	'form.field.domain': 'Домен',
+	'form.field.subdomain': 'Поддомен',
+	'form.field.listFile': 'Файл списка',
+	'form.field.link': 'Ссылка',
+	'form.field.description': 'Описание',
+	'form.button.submit': 'Создать',
+	'form.button.cancel': 'Отмена',
+	'form.error.emptyTitle': 'Название обязательно',
+	'form.error.listUnavailable': 'Нет файлов-списков',
+} as const;

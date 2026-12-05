@@ -1,0 +1,282 @@
+/**
+ * Pure parser for `type: list` files (§6.4, §7.1).
+ *
+ * Turns a list file body into top-level checklist items with parameters,
+ * subtasks and link data. Imports nothing from Obsidian or Node.
+ *
+ * - Upper level: `^([-*+])\s+\[(.)\]\s+(.*)$` at indent 0.
+ * - Statuses: `[ ]` todo, `[/]` doing, `[xX]` done, `[-]` canceled.
+ * - Parameters: indented `- Key: value` lines with known en/ru aliases.
+ * - Multiline value: continuation lines indented more than the key, until
+ *   the next known key or a line at/below the key's indent.
+ * - Subtasks: checkbox lines with indent > 0; `canceled` counts in `total`
+ *   only.
+ * - Unknown indented lines are kept in `raw` and never become parameters.
+ * - `fileLanguage` is accepted for signature compatibility; the parser
+ *   recognises both languages regardless of it (§6.4).
+ */
+
+import type { Quadrant, Status, TaskSource } from '../model/types.js';
+
+export interface ListItem {
+	source: TaskSource;      // 'list'
+	line: number;            // 0-based строка пункта верхнего уровня
+	order: number;           // позиция в файле = индекс строки
+	title: string;           // текст без первой ссылки [[...]]
+	displayTitle: string;    // алиас ссылки, иначе target, иначе текст
+	linkTarget?: string;     // цель первой [[target|alias]]
+	linkPath?: string;       // результат linkResolver(target)
+	itemId?: string;         // из параметра `id` (`tm-…`)
+	status: Status;          // по символу чекбокса
+	priority?: string;
+	due?: string;            // ISO YYYY-MM-DD
+	effort?: string;
+	energy?: string;
+	subdomain?: string;
+	manualQuadrant?: Quadrant; // только q1..q4
+	completed?: string;      // ISO-дата
+	boost?: number;
+	description?: string;    // значение `Description` (многострочное)
+	subtasks: { total: number; done: number };
+	raw?: string[];          // неизвестные подпункты, не потеряны
+}
+
+type ListParam =
+	| 'priority'
+	| 'due'
+	| 'effort'
+	| 'energy'
+	| 'subdomain'
+	| 'quadrant'
+	| 'completed'
+	| 'boost'
+	| 'description'
+	| 'id'
+	| 'depends-on';
+
+const PARAM_ALIASES: Record<ListParam, string[]> = {
+	priority: ['Priority', '\u041f\u0440\u0438\u043e\u0440\u0438\u0442\u0435\u0442'],
+	due: ['Due', '\u0421\u0440\u043e\u043a'],
+	effort: ['Effort', '\u0422\u0440\u0443\u0434\u043e\u0437\u0430\u0442\u0440\u0430\u0442\u044b'],
+	energy: ['Energy', '\u042d\u043d\u0435\u0440\u0433\u0438\u044f'],
+	subdomain: ['Subdomain', '\u041f\u043e\u0434\u0434\u043e\u043c\u0435\u043d'],
+	quadrant: ['Quadrant', '\u041a\u0432\u0430\u0434\u0440\u0430\u043d\u0442'],
+	completed: ['Completed', '\u0417\u0430\u0432\u0435\u0440\u0448\u0435\u043d\u043e'],
+	boost: ['Boost', '\u041f\u043e\u043f\u0440\u0430\u0432\u043a\u0430'],
+	description: ['Description', '\u041e\u043f\u0438\u0441\u0430\u043d\u0438\u0435'],
+	id: ['Id', '\u0418\u0434\u0435\u043d\u0442\u0438\u0444\u0438\u043a\u0430\u0442\u043e\u0440'],
+	'depends-on': ['Depends on', '\u0417\u0430\u0432\u0438\u0441\u0438\u0442\u0020\u043e\u0442'],
+};
+
+const ALIAS_TO_KEY: Record<string, ListParam> = {};
+for (const [key, aliases] of Object.entries(PARAM_ALIASES)) {
+	for (const alias of aliases) {
+		ALIAS_TO_KEY[alias] = key as ListParam;
+	}
+}
+
+const CHECKBOX_RE = /^([-*+])\s+\[(.)\](\s+(.*))?$/;
+const PARAM_RE = /^[-*+]\s+([^:\n]+):\s*(.*)$/;
+const LINK_RE = /\[\[([^|\]]+)(?:\|([^\]]*))?\]\]/;
+const QUADRANT_RE = /^q[1-4]$/;
+
+function indentOf(line: string): number {
+	const match = line.match(/^ */);
+	return match ? match[0].length : 0;
+}
+
+function statusOf(char: string): Status {
+	switch (char) {
+		case ' ':
+			return 'todo';
+		case '/':
+			return 'doing';
+		case 'x':
+		case 'X':
+			return 'done';
+		case '-':
+			return 'canceled';
+		default:
+			return 'todo';
+	}
+}
+
+function applyParam(item: ListItem, key: ListParam, value: string): void {
+	switch (key) {
+		case 'description':
+			item.description = value;
+			break;
+		case 'id':
+			item.itemId = value;
+			break;
+		case 'priority':
+			item.priority = value;
+			break;
+		case 'due':
+			item.due = value;
+			break;
+		case 'effort':
+			item.effort = value;
+			break;
+		case 'energy':
+			item.energy = value;
+			break;
+		case 'subdomain':
+			item.subdomain = value;
+			break;
+		case 'quadrant':
+			if (QUADRANT_RE.test(value)) {
+				item.manualQuadrant = value as Quadrant;
+			}
+			break;
+		case 'completed':
+			item.completed = value;
+			break;
+		case 'boost': {
+			const number = Number(value);
+			if (Number.isFinite(number)) {
+				item.boost = number;
+			}
+			break;
+		}
+		case 'depends-on':
+			// §6.4: зарезервировано, в v1 игнорируется.
+			break;
+	}
+}
+
+function newItem(
+	line: number,
+	text: string,
+	statusChar: string,
+	linkResolver: (target: string) => string | undefined,
+): ListItem {
+	const link = text.match(LINK_RE);
+	let title = text;
+	let linkTarget: string | undefined;
+	let displayTitle = text;
+
+	if (link !== null) {
+		const target = link[1] ?? '';
+		const alias = link[2];
+		linkTarget = target;
+		displayTitle = alias ? alias : target;
+		// Убранная ссылка заменяется пробелом, лишние пробелы сжимаются.
+		title =
+			text.slice(0, link.index ?? 0) +
+			' ' +
+			text.slice((link.index ?? 0) + (link[0] ?? '').length);
+		title = title.replace(/\s+/g, ' ').trim();
+	}
+
+	const linkPath =
+		linkTarget !== undefined ? linkResolver(linkTarget) : undefined;
+
+	return {
+		source: 'list',
+		line,
+		order: line,
+		title,
+		displayTitle,
+		...(linkTarget !== undefined ? { linkTarget } : {}),
+		...(linkPath !== undefined && linkPath !== '' ? { linkPath } : {}),
+		status: statusOf(statusChar),
+		subtasks: { total: 0, done: 0 },
+	};
+}
+
+function addSubtask(item: ListItem, char: string): void {
+	item.subtasks.total += 1;
+	if (char === 'x' || char === 'X') {
+		item.subtasks.done += 1;
+	}
+}
+
+export function parseList(
+	body: string,
+	linkResolver: (target: string) => string | undefined,
+	fileLanguage?: 'en' | 'ru',
+): ListItem[] {
+	// fileLanguage задán для совместимости сигнатуры: парсер принимает
+	// ключи на обоих языках независимо от языка файла (§6.4).
+	void fileLanguage;
+
+	const lines = body.split('\n');
+	const items: ListItem[] = [];
+	let current: ListItem | null = null;
+	let openKey: ListParam | null = null;
+	let openIndent = 0;
+	const openValue: string[] = [];
+
+	function closeParam(item: ListItem | null): void {
+		if (openKey !== null && item !== null) {
+			applyParam(item, openKey, openValue.join('\n'));
+		}
+		openKey = null;
+		openIndent = 0;
+		openValue.length = 0;
+	}
+
+	for (let index = 0; index < lines.length; index++) {
+		const line = lines[index];
+		if (line === undefined) continue;
+		const indent = indentOf(line);
+		const content = line.slice(indent);
+		const checkbox = content.match(CHECKBOX_RE);
+
+		if (checkbox !== null && indent === 0) {
+			closeParam(current);
+			current = newItem(
+				index,
+				(checkbox[4] ?? '').trim(),
+				checkbox[2] ?? ' ',
+				linkResolver,
+			);
+			items.push(current);
+			continue;
+		}
+
+		if (current === null) continue;
+
+		if (checkbox !== null && indent > 0) {
+			closeParam(current);
+			addSubtask(current, checkbox[2] ?? ' ');
+			continue;
+		}
+
+		if (indent > 0) {
+			const param = content.match(PARAM_RE);
+			if (param !== null) {
+				const key = ALIAS_TO_KEY[(param[1] ?? '').trim()];
+				if (key !== undefined) {
+					closeParam(current);
+					openKey = key;
+					openIndent = indent;
+					openValue.length = 0;
+					openValue.push(param[2] ?? '');
+					continue;
+				}
+			}
+
+			if (
+				openKey !== null &&
+				indent > openIndent &&
+				line.trim() !== ''
+			) {
+				openValue.push(line.trim());
+				continue;
+			}
+
+			closeParam(current);
+			if (line.trim() !== '') {
+				(current.raw ??= []).push(line);
+			}
+			continue;
+		}
+
+		// indent === 0, не чекбокс: не пункт и не параметр — пропускаем.
+	}
+
+	closeParam(current);
+	return items;
+}

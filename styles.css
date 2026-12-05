@@ -2,3 +2,551 @@
 Styles for the Task Matrix dashboard, cards, forms and list view.
 Scoped to plugin classes only; do not override Obsidian core styles.
 */
+
+/* ------------------------------------------------------------------ */
+/* Корень вида                                                        */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-view {
+	display: flex;
+	flex-direction: column;
+	height: 100%;
+	outline: none;
+}
+
+/* ------------------------------------------------------------------ */
+/* Панель управления                                                  */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-panel {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	padding: 8px 12px;
+	border-bottom: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+}
+
+.task-matrix-toggles {
+	display: flex;
+	align-items: center;
+	gap: 16px;
+}
+
+.task-matrix-toggle {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	cursor: pointer;
+	font-size: var(--font-small);
+	color: var(--text-muted);
+}
+
+.task-matrix-toggle-input {
+	width: 0;
+	height: 0;
+	opacity: 0;
+}
+
+.task-matrix-toggle-text {
+	user-select: none;
+}
+
+.task-matrix-tabs {
+	display: flex;
+	border-bottom: 1px solid var(--background-modifier-border);
+	margin-left: auto;
+}
+
+.task-matrix-tab {
+	padding: 6px 10px;
+	font-size: var(--font-small);
+	color: var(--text-muted);
+	cursor: pointer;
+	border: none;
+	background: transparent;
+	border-bottom: 2px solid transparent;
+	min-height: 44px;
+}
+
+.task-matrix-tab--active {
+	color: var(--text-normal);
+	border-bottom-color: var(--interactive-accent);
+}
+
+.task-matrix-button-add {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 44px;
+	min-width: 44px;
+	min-height: 44px;
+	font-size: 20px;
+	font-weight: 600;
+	color: var(--text-normal);
+	background: var(--background-modifier-hover);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.task-matrix-button-add:hover {
+	background: var(--background-modifier-active);
+}
+
+/* ------------------------------------------------------------------ */
+/* Содержимое                                                         */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-content {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 12px;
+	overflow: auto;
+}
+
+/* ------------------------------------------------------------------ */
+/* Матрица (2×2)                                                      */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 12px;
+}
+
+.task-matrix-quadrant {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+	padding: 10px;
+	border-radius: 6px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-secondary);
+}
+
+.task-matrix-quadrant-title {
+	margin: 0 0 4px 0;
+	font-size: var(--font-medium);
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.task-matrix-quadrant--q1 { border-left: 4px solid var(--text-error); }
+.task-matrix-quadrant--q2 { border-left: 4px solid var(--text-success); }
+.task-matrix-quadrant--q3 { border-left: 4px solid var(--text-warning); }
+.task-matrix-quadrant--q4 { border-left: 4px solid var(--text-muted); }
+
+/* ------------------------------------------------------------------ */
+/* Список                                                             */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-list {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Блок домена                                                        */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-domain-block {
+	display: flex;
+	flex-direction: column;
+	gap: 8px;
+}
+
+.task-matrix-domain-title {
+	margin: 0;
+	font-size: var(--font-medium);
+	font-weight: 600;
+	color: var(--text-faint);
+}
+
+.task-matrix-domain-cards {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Карточка задачи                                                    */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-card {
+	display: flex;
+	align-items: flex-start;
+	gap: 10px;
+	padding: 8px 10px;
+	border-radius: 6px;
+	border: 1px solid var(--background-modifier-border);
+	background: var(--background-normal);
+	cursor: pointer;
+	min-height: 44px;
+}
+
+.task-matrix-card:hover {
+	background: var(--background-modifier-hover);
+}
+
+.task-matrix-checkbox-wrap {
+	display: flex;
+	align-items: center;
+	flex-shrink: 0;
+}
+
+.task-matrix-checkbox {
+	width: 20px;
+	height: 20px;
+	min-width: 44px;
+	min-height: 44px;
+	margin: 0;
+	cursor: pointer;
+}
+
+.task-matrix-card-body {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	flex: 1;
+	min-width: 0;
+}
+
+.task-matrix-title {
+	font-size: var(--font-medium);
+	font-weight: 600;
+	color: var(--text-normal);
+	text-decoration: none;
+}
+
+.task-matrix-title:hover {
+	text-decoration: underline;
+}
+
+.task-matrix-meta {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.task-matrix-meta-item {
+	display: flex;
+	align-items: center;
+	gap: 4px;
+	font-size: var(--font-small);
+	color: var(--text-muted);
+}
+
+.task-matrix-meta-label {
+	color: var(--text-faint);
+}
+
+.task-matrix-meta-value {
+	color: var(--text-muted);
+}
+
+.task-matrix-subtasks {
+	font-size: var(--font-small);
+	color: var(--text-muted);
+}
+
+.task-matrix-badges {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 4px;
+}
+
+.task-matrix-badge {
+	font-size: 11px;
+	font-weight: 600;
+	padding: 1px 6px;
+	border-radius: 10px;
+	color: var(--text-faint);
+	background: var(--background-modifier-hover);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.task-matrix-badge--auto { color: var(--text-muted); }
+.task-matrix-badge--manual { color: var(--interactive-accent); }
+.task-matrix-badge--boost { color: var(--text-warning); }
+
+.task-matrix-button-source {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 8px;
+	font-size: var(--font-small);
+	color: var(--text-muted);
+	background: transparent;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.task-matrix-button-source:hover {
+	background: var(--background-modifier-hover);
+}
+
+/* ------------------------------------------------------------------ */
+/* Пустое состояние                                                   */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-empty {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	justify-content: center;
+	padding: 40px 16px;
+	color: var(--text-muted);
+	text-align: center;
+}
+
+.task-matrix-empty-title {
+	margin: 0 0 6px 0;
+	font-size: var(--font-large);
+	font-weight: 600;
+	color: var(--text-normal);
+}
+
+.task-matrix-empty-hint {
+	margin: 0 0 4px 0;
+	font-size: var(--font-medium);
+}
+
+/* ------------------------------------------------------------------ */
+/* Меню действий карточки (§7.8, FR-14)                                */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-card {
+	position: relative;
+}
+
+.task-matrix-card-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+}
+
+.task-matrix-button-menu {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 44px;
+	min-height: 44px;
+	padding: 0 8px;
+	font-size: 18px;
+	line-height: 1;
+	color: var(--text-muted);
+	background: transparent;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.task-matrix-button-menu:hover {
+	background: var(--background-modifier-hover);
+}
+
+.task-matrix-menu {
+	position: absolute;
+	top: 100%;
+	right: 8px;
+	z-index: 200;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	min-width: 220px;
+	max-height: 70vh;
+	overflow: auto;
+	padding: 8px;
+	border-radius: 6px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+}
+
+.task-matrix-menu-item {
+	min-height: 44px;
+	padding: 6px 8px;
+	text-align: left;
+	font-size: var(--font-medium);
+	color: var(--text-normal);
+	background: transparent;
+	border: none;
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.task-matrix-menu-item:hover,
+.task-matrix-menu-item:focus-visible {
+	background: var(--background-modifier-hover);
+}
+
+.task-matrix-menu-separator {
+	height: 1px;
+	margin: 4px 0;
+	background: var(--background-modifier-border);
+}
+
+.task-matrix-menu-field {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+	padding: 4px 0;
+}
+
+.task-matrix-menu-field-label {
+	font-size: var(--font-small);
+	color: var(--text-faint);
+}
+
+.task-matrix-menu-field-select {
+	min-height: 44px;
+}
+
+.task-matrix-menu-status-checkbox {
+	width: 22px;
+	height: 22px;
+	min-width: 44px;
+	min-height: 44px;
+}
+
+/* ------------------------------------------------------------------ */
+/* Ввод строки (модальный оверлей вместо window.prompt)                */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-prompt {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.task-matrix-prompt-form {
+	display: flex;
+	flex-direction: column;
+	gap: 12px;
+	width: 100%;
+	max-width: 360px;
+	padding: 16px;
+	border-radius: 8px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+}
+
+.task-matrix-prompt-label {
+	font-size: var(--font-medium);
+	color: var(--text-normal);
+}
+
+.task-matrix-prompt-input {
+	min-height: 44px;
+	padding: 6px 8px;
+	font-size: var(--font-medium);
+	color: var(--text-normal);
+	background: var(--background-modifier-form-field);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 4px;
+}
+
+.task-matrix-prompt-buttons {
+	display: flex;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.task-matrix-prompt-cancel,
+.task-matrix-prompt-submit {
+	min-height: 44px;
+	padding: 6px 14px;
+	font-size: var(--font-medium);
+	border-radius: 4px;
+	cursor: pointer;
+}
+
+.task-matrix-prompt-cancel {
+	color: var(--text-muted);
+	background: transparent;
+	border: 1px solid var(--background-modifier-border);
+}
+
+.task-matrix-prompt-submit {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+	border: 1px solid var(--interactive-accent);
+}
+
+
+/* ------------------------------------------------------------------ */
+/* Мобильная раскладка: одна колонка (< 720 px)                       */
+/* ------------------------------------------------------------------ */
+
+@media (max-width: 719px) {
+	.task-matrix-grid {
+		grid-template-columns: 1fr;
+	}
+
+	.task-matrix-panel {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.task-matrix-toggles {
+		justify-content: center;
+	}
+
+	.task-matrix-tabs {
+		width: 100%;
+		justify-content: center;
+		margin-left: 0;
+		border-bottom: none;
+		border-bottom: 1px solid var(--background-modifier-border);
+		margin-bottom: 8px;
+	}
+
+	.task-matrix-tab {
+		border: none;
+		border-bottom: 2px solid transparent;
+		padding: 8px 12px;
+	}
+
+	.task-matrix-button-add {
+		width: 100%;
+		margin-top: 8px;
+	}
+
+	.task-matrix-card {
+		width: 100%;
+	}
+
+	.task-matrix-quadrant {
+		width: 100%;
+	}
+
+	/* Меню — нижний лист на телефоне: не уезжает за край экрана. */
+	.task-matrix-menu {
+		position: fixed;
+		left: 8px;
+		right: 8px;
+		top: auto;
+		bottom: 8px;
+		min-width: 0;
+		max-height: 60vh;
+	}
+
+	.task-matrix-card-actions {
+		gap: 8px;
+	}
+}

@@ -1,0 +1,230 @@
+/**
+ * Рендер дашборда Task Matrix (§7.8).
+ *
+ * - DOM через Obsidian-хелперы `createEl`/`setText`/`createFragment` (в рантайме);
+ * - в тестах (jsdom) — нативный DOM с тем же результатом;
+ * - никакого `innerHTML`;
+ * - вся сборка в `DocumentFragment`;
+ * - классы с префиксом `task-matrix-*`;
+ * - экран < 720 px — одна колонка (медиазапрос в styles.css).
+ */
+
+import type { Task } from '../model/types.js';
+import type { ViewState } from './state.js';
+import { isCompletedTab, isGroupedByDomain, isMatrix } from './state.js';
+import { renderTaskCard, type CardActions } from '../ui/task-card.js';
+import { renderPanel } from '../ui/panel.js';
+import { renderEmptyState } from './empty-state.js';
+import { t, type I18nKey } from '../i18n/index.js';
+
+const PREFIX = 'task-matrix';
+
+export interface RenderOptions {
+	text?: string;
+	cls?: string | string[];
+	attr?: Record<string, string>;
+	checked?: boolean;
+}
+
+/**
+ * Глобальный `createEl` Obsidian; в тестах (jsdom) — нативный `document.createElement`.
+ */
+export function createEl(tag: string, options?: RenderOptions | string, callback?: (el: HTMLElement) => void): HTMLElement {
+	const obsCreateEl = (window as unknown as { createEl?: (tag: string) => HTMLElement }).createEl;
+	const el = typeof obsCreateEl === 'function' ? obsCreateEl(tag) : document.createElement(tag);
+	if (typeof options === 'string') {
+		el.className = options;
+	} else if (options) {
+		applyRenderOptions(el, options);
+	}
+	if (callback) {
+		callback(el);
+	}
+	return el;
+}
+
+export function setText(el: HTMLElement, text: string): void {
+	if (typeof (el as unknown as { setText?: (val: string) => void }).setText === 'function') {
+		(el as unknown as { setText: (val: string) => void }).setText(text);
+	} else {
+		el.textContent = text;
+	}
+}
+
+function applyRenderOptions(el: HTMLElement, options: RenderOptions): void {
+	if (options.text !== undefined) {
+		setText(el, options.text);
+	}
+	if (options.cls) {
+		const classes = typeof options.cls === 'string'
+			? options.cls.split(/\s+/).filter(Boolean)
+			: options.cls.filter(Boolean);
+		el.classList.add(...classes);
+	}
+	if (options.attr) {
+		for (const [name, value] of Object.entries(options.attr)) {
+			el.setAttribute(name, String(value));
+		}
+	}
+	if (options.checked !== undefined) {
+		(el as HTMLInputElement).checked = options.checked;
+		el.setAttribute('aria-checked', options.checked ? 'true' : 'false');
+	}
+}
+
+/** Глобальный `createFragment` Obsidian; в тестах — `document.createDocumentFragment`. */
+export function createFragment(): DocumentFragment {
+	const obsCreateFragment = (window as unknown as { createFragment?: () => DocumentFragment }).createFragment;
+	return typeof obsCreateFragment === 'function' ? obsCreateFragment() : document.createDocumentFragment();
+}
+
+/* ------------------------------------------------------------------ */
+/* Блок домена                                                        */
+/* ------------------------------------------------------------------ */
+
+function renderDomainBlock(
+	container: HTMLElement,
+	domainId: string,
+	tasks: Task[],
+	actions: CardActions,
+): void {
+	const block = createEl('div', { cls: `${PREFIX}-domain-block`, attr: { 'data-domain': domainId } });
+	const title = createEl('h3', { cls: `${PREFIX}-domain-title`, text: domainId });
+	block.appendChild(title);
+	const cards = createEl('div', { cls: `${PREFIX}-domain-cards` });
+	for (const task of tasks) {
+		renderTaskCard(cards, task, actions);
+	}
+	block.appendChild(cards);
+	container.appendChild(block);
+}
+
+/* ------------------------------------------------------------------ */
+/* Квадранты                                                          */
+/* ------------------------------------------------------------------ */
+
+const QUADRANT_ORDER: Array<{ id: 'q1' | 'q2' | 'q3' | 'q4'; labelKey: I18nKey }> = [
+	{ id: 'q1', labelKey: 'card.quadrant.q1' },
+	{ id: 'q2', labelKey: 'card.quadrant.q2' },
+	{ id: 'q3', labelKey: 'card.quadrant.q3' },
+	{ id: 'q4', labelKey: 'card.quadrant.q4' },
+];
+
+function renderMatrix(
+	container: HTMLElement,
+	tasksByQuadrant: Map<string, Task[]>,
+	state: ViewState,
+	actions: CardActions,
+): void {
+	const grid = createEl('div', { cls: `${PREFIX}-grid` });
+	for (const { id, labelKey } of QUADRANT_ORDER) {
+		const quadrant = createEl('div', {
+			cls: `${PREFIX}-quadrant ${PREFIX}-quadrant--${id}`,
+			attr: { 'data-quadrant': id, role: 'group' },
+		});
+		const title = createEl('h2', { cls: `${PREFIX}-quadrant-title`, text: t(labelKey) });
+		quadrant.appendChild(title);
+		const quadrantTasks = tasksByQuadrant.get(id) ?? [];
+		if (isGroupedByDomain(state)) {
+			const byDomain = new Map<string, Task[]>();
+			for (const task of quadrantTasks) {
+				const group = byDomain.get(task.domain) ?? [];
+				group.push(task);
+				byDomain.set(task.domain, group);
+			}
+			for (const [domainId, domainTasks] of byDomain) {
+				renderDomainBlock(quadrant, domainId, domainTasks, actions);
+			}
+		} else {
+			for (const task of quadrantTasks) {
+				renderTaskCard(quadrant, task, actions);
+			}
+		}
+		grid.appendChild(quadrant);
+	}
+	container.appendChild(grid);
+}
+
+/* ------------------------------------------------------------------ */
+/* Список                                                             */
+/* ------------------------------------------------------------------ */
+
+function renderList(container: HTMLElement, tasks: Task[], state: ViewState, actions: CardActions): void {
+	const list = createEl('div', { cls: `${PREFIX}-list`, attr: { role: 'list' } });
+	if (isGroupedByDomain(state)) {
+		const byDomain = new Map<string, Task[]>();
+		for (const task of tasks) {
+			const group = byDomain.get(task.domain) ?? [];
+			group.push(task);
+			byDomain.set(task.domain, group);
+		}
+		for (const [domainId, domainTasks] of byDomain) {
+			renderDomainBlock(list, domainId, domainTasks, actions);
+		}
+	} else {
+		for (const task of tasks) {
+			renderTaskCard(list, task, actions);
+		}
+	}
+	container.appendChild(list);
+}
+
+/* ------------------------------------------------------------------ */
+/* Точка входа рендера                                                */
+/* ------------------------------------------------------------------ */
+
+export type DashboardActions = CardActions;
+
+export function renderDashboard(
+	container: HTMLElement,
+	params: {
+		tasks: Task[];
+		state: ViewState;
+		hasRoot: boolean;
+		panelActions?: Parameters<typeof renderPanel>[2];
+		cardActions?: DashboardActions;
+		/** Рендер вкладки «Завершённые» (модуль `completed-tab.ts`). */
+		completedRenderer?: (content: HTMLElement) => void;
+	},
+): void {
+	container.replaceChildren();
+	const fragment = createFragment();
+	const actions = params.cardActions ?? {};
+
+	// Панель управления.
+	const panel = createEl('div', { cls: `${PREFIX}-panel` });
+	renderPanel(panel, params.state, params.panelActions);
+	fragment.appendChild(panel);
+
+	// Содержимое.
+	const content = createEl('div', { cls: `${PREFIX}-content` });
+
+	if (isCompletedTab(params.state) && params.completedRenderer) {
+		params.completedRenderer(content);
+	} else {
+		const completed = (task: Task): boolean => task.status === 'done' || task.status === 'canceled';
+		const tasks = params.tasks.filter(
+			(task) => (params.state.activeTab === 'completed') === completed(task),
+		);
+
+		if (tasks.length === 0) {
+			renderEmptyState(content, {
+				hasRoot: params.hasRoot,
+				onAdd: params.panelActions?.onAdd,
+			});
+		} else if (isMatrix(params.state)) {
+			const tasksByQuadrant = new Map<string, Task[]>();
+			for (const task of tasks) {
+				const group = tasksByQuadrant.get(task.quadrant) ?? [];
+				group.push(task);
+				tasksByQuadrant.set(task.quadrant, group);
+			}
+			renderMatrix(content, tasksByQuadrant, params.state, actions);
+		} else {
+			renderList(content, tasks, params.state, actions);
+		}
+	}
+
+	fragment.appendChild(content);
+	container.appendChild(fragment);
+}
