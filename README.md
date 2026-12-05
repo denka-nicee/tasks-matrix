@@ -2,6 +2,8 @@
 
 An Obsidian plugin that turns ordinary Markdown files into an Eisenhower matrix and auto-ordered task lists. No databases, no proprietary formats — tasks stay in your vault as plain Markdown.
 
+![Task Matrix dashboard](assets/dashboard.png)
+
 - **Four views** — matrix or list, with or without domain grouping.
 - **Eisenhower quadrants** — Do now / Schedule / Delegate / Eliminate.
 - **Automatic quadrant** — derived from priority and due date; manual override per task.
