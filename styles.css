@@ -26,6 +26,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	padding: 8px 12px;
 	border-bottom: 1px solid var(--background-modifier-border);
 	background: var(--background-secondary);
+	box-sizing: border-box;
 }
 
 /* Сегментированный переключатель: активный сегмент залит. */
@@ -146,6 +147,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	gap: 16px;
 	padding: 12px;
 	overflow: auto;
+	box-sizing: border-box;
+	min-width: 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -167,6 +170,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	border-radius: 8px;
 	border: 1px solid var(--background-modifier-border);
 	background: var(--background-secondary);
+	box-sizing: border-box;
+	min-width: 0;
 }
 
 .task-matrix-quadrant-title {
@@ -244,6 +249,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	border: 1px solid transparent;
 	background: var(--background-primary);
 	min-height: 44px;
+	box-sizing: border-box;
+	max-width: 100%;
 }
 
 .task-matrix-card:hover {
@@ -299,6 +306,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 .task-matrix-meta {
 	display: flex;
 	flex-wrap: wrap;
+	align-items: center;
 	gap: 4px;
 }
 
@@ -306,13 +314,32 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	display: inline-flex;
 	align-items: baseline;
 	gap: 4px;
+	height: auto;
+	min-height: 0;
 	font-size: var(--font-ui-smaller);
-	line-height: 1.4;
+	line-height: 1.5;
 	padding: 0 6px;
+	border: none;
 	border-radius: 9px;
 	color: var(--text-muted);
 	background: var(--background-modifier-hover);
 	white-space: nowrap;
+}
+
+/* Приоритетный чип — кнопка; убираем кнопочный хром Obsidian. */
+.task-matrix-meta button.task-matrix-chip {
+	height: auto;
+	min-height: 0;
+	padding: 0 6px;
+	box-shadow: none;
+	font-weight: inherit;
+	color: var(--text-muted);
+	background: var(--background-modifier-hover);
+}
+
+.task-matrix-meta button.task-matrix-chip:hover {
+	color: var(--text-normal);
+	background: var(--background-modifier-active-hover);
 }
 
 .task-matrix-chip-key {
@@ -833,6 +860,12 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 
 	.task-matrix-card {
 		width: 100%;
+	}
+
+	.task-matrix-title {
+		white-space: normal;
+		overflow: visible;
+		text-overflow: clip;
 	}
 
 	.task-matrix-quadrant {
