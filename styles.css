@@ -814,6 +814,32 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 }
 
 /* ------------------------------------------------------------------ */
+/* Модальный оверлей форм                                             */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-overlay {
+	position: fixed;
+	inset: 0;
+	z-index: 1000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 16px;
+	background: rgba(0, 0, 0, 0.45);
+}
+
+.task-matrix-modal {
+	max-height: 85vh;
+	overflow: auto;
+	padding: 16px;
+	border-radius: 10px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+	box-sizing: border-box;
+}
+
+/* ------------------------------------------------------------------ */
 /* Мобильная раскладка: одна колонка (< 720 px)                       */
 /* ------------------------------------------------------------------ */
 

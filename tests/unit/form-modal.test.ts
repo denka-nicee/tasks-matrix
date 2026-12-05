@@ -1,11 +1,11 @@
 /**
- * Модальные формы используют `Modal` из Obsidian, а не `window.Modal`
- * (в Electron/Obsidian `window.Modal` отсутствует) — D15 финальной проверки.
+ * Формы открываются в собственном оверлее, а не через Modal Obsidian:
+ * закрытие формы не должно закрывать окно приложения.
  */
 
 import { describe, expect, it, vi } from 'vitest';
 
-import { App, Modal } from 'obsidian';
+import { App } from 'obsidian';
 
 import { openTaskForm } from '../../src/ui/task-form.js';
 import { openEditForm } from '../../src/ui/edit-form.js';
@@ -30,10 +30,10 @@ const task: Task = {
 	order: 0,
 };
 
-describe('модальные формы (D15)', () => {
-	it('openTaskForm рендерит форму в модальном контейнере', () => {
+describe('формы в оверлее (D15)', () => {
+	it('openTaskForm рендерит форму в оверлее и «Отмена» закрывает только его', () => {
 		const app = new App();
-		const openSpy = vi.spyOn(Modal.prototype, 'open');
+		const windowClose = vi.spyOn(window, 'close');
 		openTaskForm({
 			app,
 			settings: structuredClone(DEFAULT_SETTINGS),
@@ -42,26 +42,28 @@ describe('модальные формы (D15)', () => {
 			onSubmit: vi.fn(),
 		});
 
-		expect(openSpy).toHaveBeenCalledTimes(1);
-		const form = document.querySelector('.task-matrix-form') as HTMLFormElement | null;
-		expect(form).not.toBeNull();
-		expect(form?.isConnected).toBe(true);
-		openSpy.mockRestore();
+		const overlay = document.querySelector('.task-matrix-overlay');
+		expect(overlay).not.toBeNull();
+		expect(overlay?.querySelector('.task-matrix-form')).not.toBeNull();
+
+		(overlay?.querySelector('.task-matrix-form-cancel') as HTMLButtonElement).click();
+		expect(document.querySelector('.task-matrix-overlay')).toBeNull();
+		expect(document.body.isConnected).toBe(true);
+		// Регрессия: глобальный window.close() не должен вызываться.
+		expect(windowClose).not.toHaveBeenCalled();
+		windowClose.mockRestore();
 	});
 
-	it('openEditForm рендерит форму правки', () => {
+	it('openEditForm рендерит форму правки в оверлее', () => {
 		const app = new App();
-		const openSpy = vi.spyOn(Modal.prototype, 'open');
 		openEditForm({
 			app,
 			settings: structuredClone(DEFAULT_SETTINGS),
 			task,
 		});
 
-		expect(openSpy).toHaveBeenCalledTimes(1);
-		const form = document.querySelector('.task-matrix-edit-form') as HTMLFormElement | null;
-		expect(form).not.toBeNull();
-		expect(form?.isConnected).toBe(true);
-		openSpy.mockRestore();
+		expect(document.querySelector('.task-matrix-overlay .task-matrix-edit-form')).not.toBeNull();
+		(document.querySelector('.task-matrix-edit-cancel') as HTMLButtonElement).click();
+		expect(document.querySelector('.task-matrix-overlay')).toBeNull();
 	});
 });

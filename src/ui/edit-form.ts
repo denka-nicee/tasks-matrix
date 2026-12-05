@@ -14,9 +14,10 @@
  *   параметрами делегирована `writeNote`/`writeListItem`.
  */
 
-import { App, Modal, Notice, TFile } from 'obsidian';
+import { App, Notice, TFile } from 'obsidian';
 
 import { createEl } from '../view/render.js';
+import { openOverlay } from './overlay.js';
 import { t, type I18nKey } from '../i18n/index.js';
 import type { Status, Task, TaskMatrixSettings } from '../model/types.js';
 import { writeNote, type TaskFields } from '../data/write-note.js';
@@ -63,6 +64,8 @@ export interface EditFormOptions {
 	refresh?: () => void;
 	onSubmit?: (changes: EditTaskChanges) => void | Promise<void>;
 	onCancel?: () => void;
+	/** Вызывается при любом закрытии формы (для оверлея). */
+	onClose?: () => void;
 }
 
 export interface EditFormController {
@@ -357,7 +360,7 @@ export function renderEditForm(
 	container: HTMLElement,
 	options: EditFormOptions,
 ): EditFormController {
-	const { app, settings, task, invalidateFile, refresh, onSubmit, onCancel } = options;
+	const { app, settings, task, invalidateFile, refresh, onSubmit, onCancel, onClose } = options;
 	const isNote = task.source === 'note';
 
 	const form = createEl('form', { cls: `${PREFIX}-edit-form` });
@@ -467,6 +470,7 @@ export function renderEditForm(
 	cancelButton.addEventListener('click', () => {
 		void onCancel?.();
 		close();
+		onClose?.();
 	});
 	buttons.appendChild(cancelButton);
 	buttons.appendChild(submitButton);
@@ -521,6 +525,7 @@ export function renderEditForm(
 
 		await onSubmit?.(changes);
 		close();
+		onClose?.();
 	}
 
 	form.addEventListener('submit', (event) => {
@@ -543,18 +548,15 @@ export function renderEditForm(
 /* ------------------------------------------------------------------ */
 
 /**
- * Открывает форму правки в модальном окне Obsidian. Если `Modal` недоступен
- * (тесты), форма рендерится напрямую в `document.body`.
+ * Открывает форму правки в модальном оверлее активного окна.
  */
 export function openEditForm(options: EditFormOptions): void {
 	const container = document.createElement('div');
-	document.body.appendChild(container);
-	const controller = renderEditForm(container, options);
-	const modal = new Modal(options.app);
-	modal.contentEl.appendChild(controller.element);
-	modal.open();
-	controller.close = () => {
-		modal.close();
-		container.remove();
-	};
+	let overlay: ReturnType<typeof openOverlay> | undefined;
+	const controller = renderEditForm(container, {
+		...options,
+		onClose: () => overlay?.close(),
+	});
+	overlay = openOverlay(controller.element);
+	controller.close = () => overlay?.close();
 }

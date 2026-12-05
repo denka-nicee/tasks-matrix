@@ -18,10 +18,11 @@
  * `vault.modify` с добавлением пункта в тело файла.
  */
 
-import { App, Modal, Notice, TFile } from 'obsidian';
+import { App, Notice, TFile } from 'obsidian';
 
 import { createEl } from '../view/render.js';
 import { promptText } from './prompt.js';
+import { openOverlay } from './overlay.js';
 import { t, type I18nKey } from '../i18n/index.js';
 import type {
 	TaskMatrixSettings,
@@ -55,6 +56,8 @@ export interface TaskFormOptions {
 	refresh?: () => void;
 	onSubmit: (data: TaskFormData) => void | Promise<void>;
 	onCancel?: () => void;
+	/** Вызывается при любом закрытии формы (для оверлея). */
+	onClose?: () => void;
 	onAdd?: (
 		kind: 'priority' | 'energy' | 'domain' | 'subdomain',
 		value: string,
@@ -173,7 +176,16 @@ function appendListItem(body: string, itemBlock: string, eol: string): string {
 /* ------------------------------------------------------------------ */
 
 export function renderTaskForm(container: HTMLElement, options: TaskFormOptions): TaskFormController {
-	const { app, settings, domains, listFiles, invalidateFile, refresh, onSubmit, onCancel, onAdd } = options;
+	const { app, settings, domains, listFiles, invalidateFile, refresh, onSubmit, onCancel, onAdd, onClose } = options;
+
+	/** Закрывает форму: оверлей, если он есть, иначе сам элемент формы. */
+	const close = (): void => {
+		if (onClose !== undefined) {
+			onClose();
+			return;
+		}
+		form.remove();
+	};
 
 	const form = createEl('form', { cls: `${PREFIX}-form` });
 
@@ -688,13 +700,11 @@ async function writeListItem(
  */
 export function openTaskForm(options: TaskFormOptions): void {
 	const container = document.createElement('div');
-	document.body.appendChild(container);
-	const controller = renderTaskForm(container, options);
-	const modal = new Modal(options.app);
-	modal.contentEl.appendChild(controller.element);
-	modal.open();
-	controller.close = () => {
-		modal.close();
-		container.remove();
-	};
+	let overlay: ReturnType<typeof openOverlay> | undefined;
+	const controller = renderTaskForm(container, {
+		...options,
+		onClose: () => overlay?.close(),
+	});
+	overlay = openOverlay(controller.element);
+	controller.close = () => overlay?.close();
 }
