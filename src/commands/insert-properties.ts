@@ -44,7 +44,7 @@ function eolOf(body: string): string {
 }
 
 function detectType(app: App, file: TFile, body: string): 'list' | 'note' | 'domain' {
-	const cached = app.metadataCache.getCache(file.path)?.frontmatter as Record<string, unknown> | undefined;
+	const cached = app.metadataCache.getCache(file.path)?.frontmatter;
 	const cachedType: unknown = cached?.type;
 	if (file.basename === '_domain' || cachedType === 'domain') return 'domain';
 	if (typeof cachedType === 'string') {
