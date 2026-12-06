@@ -1,16 +1,15 @@
 /**
- * Автоподстановка параметров нового пункта списка (§7.10).
- *
- * При нажатии Enter в конце пункта файла-списка создаётся новый пункт с уже
- * готовыми подпунктами параметров. Язык ключей определяется по файлу.
+ * Builds a new list-task item block (used on Enter in a list file).
+ * New items always use English keys (values are selected from suggestions).
  */
+
+import { generateId } from '../core/ids.js';
 
 export type ParamLocale = 'ru' | 'en';
 
-const RU_KEYS = ['\u041f\u0440\u0438\u043e\u0440\u0438\u0442\u0435\u0442', '\u0421\u0440\u043e\u043a', '\u0422\u0440\u0443\u0434\u043e\u0437\u0430\u0442\u0440\u0430\u0442\u044b', '\u042d\u043d\u0435\u0440\u0433\u0438\u044f'];
 const EN_KEYS = ['Priority', 'Due', 'Effort', 'Energy'];
 
-/** Язык ключей: по существующим параметрам файла, иначе язык интерфейса. */
+/** Detect language from existing param keys in the file, else fallback. */
 export function detectParamLocale(text: string, fallback: ParamLocale): ParamLocale {
 	if (/\u041f\u0440\u0438\u043e\u0440\u0438\u0442\u0435\u0442|\u0421\u0440\u043e\u043a|\u0422\u0440\u0443\u0434\u043e\u0437\u0430\u0442\u0440\u0430\u0442\u044b/u.test(text)) {
 		return 'ru';
@@ -20,26 +19,24 @@ export function detectParamLocale(text: string, fallback: ParamLocale): ParamLoc
 }
 
 export interface NewListItem {
-	/** Текст для вставки после текущей строки (начинается с перевода строки). */
+	/** Text to insert after current line (includes leading newline). */
 	text: string;
-	/** Смещение курсора по строкам от текущей. */
+	/** Cursor line delta from current line. */
 	lineDelta: number;
-	/** Колонка курсора на новой строке (после `- [ ] `). */
+	/** Cursor column on the new item line (after `- [ ] `). */
 	cursorCh: number;
 }
 
-/**
- * Новый пункт с параметрами: `- [ ] ` + подпункты `Priority/Due/Effort/Energy`.
- * Курсор ставится в заголовок нового пункта.
- */
+/** New list item with default params so the user doesn't have to remember them. */
 export function buildNewListItem(
 	indent: number,
 	marker: string,
-	locale: ParamLocale,
+	_locale: ParamLocale,
 ): NewListItem {
 	const pad = ' '.repeat(Math.max(0, indent));
-	const keys = locale === 'ru' ? RU_KEYS : EN_KEYS;
-	const params = keys.map((key) => `${pad}  - ${key}: `);
+	const params = EN_KEYS.map((key) => `${pad}  - ${key}: `);
+	// id is required for stable writes/reorder.
+	params.push(`${pad}  - Id: ${generateId()}`);
 	const itemLine = `${pad}${marker} [ ] `;
 	const text = `\n${itemLine}\n${params.join('\n')}`;
 	return {
@@ -49,7 +46,7 @@ export function buildNewListItem(
 	};
 }
 
-/** Строка — пункт списка верхнего уровня с чекбоксом? */
+/** Top-level checklist line? Returns indent and marker. */
 export function isTopLevelCheckboxLine(line: string): { indent: number; marker: string } | null {
 	const match = /^(\s*)([-*+]) \[[^\]]\]\s/.exec(line);
 	if (match === null) return null;

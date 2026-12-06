@@ -22,6 +22,7 @@ import { scanVault } from './scan.js';
 import type { RawFile } from './scan.js';
 import { ParseCache, createDebouncer, DEFAULT_DEBOUNCE_MS, type Debouncer } from './cache.js';
 import { parseNote } from '../core/parse-note.js';
+import { writeListItem } from './write-list.js';
 import {
 	subdomainIdOfPath,
 	subdomainWeight,
@@ -34,6 +35,7 @@ import { autoQuadrant, resolveQuadrant } from '../core/quadrant.js';
 import { sortActive, sortCompleted, splitActiveCompleted } from '../core/sort.js';
 import { today } from '../core/dates.js';
 import type { Task, TaskMatrixSettings, DomainDef } from '../model/types.js';
+import type { FileRef } from './write-note.js';
 
 const DEBOUNCE_MS = DEFAULT_DEBOUNCE_MS;
 const DOMAIN_FILE = '_domain.md';
@@ -89,7 +91,7 @@ export class TaskStore {
 			let tasks: Task[];
 			try {
 				tasks = raw.type === 'list'
-					? buildListTasks(app, raw, relative, domains, settings, now)
+					? await buildListTasks(app, raw, relative, domains, settings, now)
 					: [buildNoteTask(app, raw, relative, domains, settings, now)].filter(
 						(task): task is Task => task !== undefined,
 					);
@@ -141,16 +143,18 @@ export class TaskStore {
 		const vault = app.vault as unknown as EventWire;
 		const cache = app.metadataCache as unknown as EventWire;
 
-		vault.on('change', onEvent);
+		vault.on('modify', onEvent);
 		vault.on('delete', onEvent);
 		vault.on('rename', onEvent);
-		cache.on('change', onEvent);
+		vault.on('create', onEvent);
+		cache.on('changed', onEvent);
 
 		return (): void => {
-			vault.off('change', onEvent);
+			vault.off('modify', onEvent);
 			vault.off('delete', onEvent);
 			vault.off('rename', onEvent);
-			cache.off('change', onEvent);
+			vault.off('create', onEvent);
+			cache.off('changed', onEvent);
 			this.debouncer.cancel();
 		};
 	}
@@ -163,20 +167,23 @@ const reportedParseErrors = new Set<string>();
 /* Сборка задач одного файла                                          */
 /* ------------------------------------------------------------------ */
 
-function buildListTasks(
+async function buildListTasks(
 	app: App,
 	raw: RawFile,
 	relative: string,
 	domains: Map<string, DomainDef>,
 	settings: TaskMatrixSettings,
 	now: Date,
-): Task[] {
+): Promise<Task[]> {
 	const domainId = raw.domain;
 	const domainDef = domains.get(domainId) ?? defaultDomain(domainId);
 	const listWeight = listWeightOf(raw.frontmatter);
 	const fileFrontmatter = raw.frontmatter;
 
-	return (raw.items ?? []).map((item) => {
+	const tasks: Task[] = [];
+	const toClean: Array<{ app: App; path: string; line: number }> = [];
+
+	for (const item of raw.items ?? []) {
 		const subdomain =
 			item.subdomain ??
 			asString(fileFrontmatter.subdomain) ??
@@ -216,11 +223,27 @@ function buildListTasks(
 			...(item.description !== undefined ? { description: item.description } : {}),
 			subtasks: item.subtasks,
 			order: item.order,
+			...((item.invalidParams && item.invalidParams.length > 0) ? { _invalidParams: item.invalidParams } : {}),
 		};
 
 		resolveTaskQuadrant(task, settings, now);
-		return task;
-	});
+		tasks.push(task);
+
+		// Автоочистка дублей параметров в файле-списке при чтении/рендеринге дашборда.
+		if (item.invalidParams && item.invalidParams.some((p) => p.startsWith('duplicate:'))) {
+			toClean.push({ app, path: raw.path, line: item.line });
+		}
+	}
+
+	// Перезаписываем файлы с дублями, чтобы write-list удалил лишние строки параметров.
+	for (const { app, path, line } of toClean) {
+		const file = app.vault.getAbstractFileByPath(path);
+		if (file instanceof TFile) {
+			await writeListItem(app, { path } as FileRef, line, {}, { force: true });
+		}
+	}
+
+	return tasks;
 }
 
 function buildNoteTask(

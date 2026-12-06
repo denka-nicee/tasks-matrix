@@ -95,6 +95,7 @@ export const en = {
 	'panel.button.add': '+',
 	'card.meta.priority': 'Priority',
 	'card.meta.due': 'Due',
+	'card.invalidParams': 'Invalid param',
 	'card.meta.effort': 'Effort',
 	'card.meta.energy': 'Energy',
 	'card.quadrant.auto': 'auto',

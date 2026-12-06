@@ -142,12 +142,12 @@ describe('writeNote — точечная запись frontmatter заметки
 		let app = createHarness({ type: 'task', status: 'todo' });
 		await writeNote(app, file('Tasks/Note.md'), { status: 'done' }, options());
 		expect(writtenFrontmatter().status).toBe('done');
-		expect(writtenFrontmatter().completed).toBe(todayIso);
+		expect(writtenFrontmatter().completed).toBe(isoToday(today()));
 
 		// canceled → сегодня
 		app = createHarness({ type: 'task', status: 'todo' });
 		await writeNote(app, file('Tasks/Note.md'), { status: 'canceled' }, options());
-		expect(writtenFrontmatter().completed).toBe(todayIso);
+		expect(writtenFrontmatter().completed).toBe(isoToday(today()));
 
 		// существующая дата не перезаписывается, если не передана явно
 		app = createHarness({ type: 'task', status: 'todo', completed: '2026-11-01' });

@@ -9,7 +9,7 @@
 import { TFile } from 'obsidian';
 import type { App } from 'obsidian';
 
-const TASK_KEYS = ['priority', 'due', 'effort', 'energy'] as const;
+const TASK_KEYS = ['priority', 'due', 'effort', 'energy', 'subdomain'] as const;
 
 export function isInsideTasksRoot(path: string, tasksRoot: string): boolean {
 	const root = tasksRoot.replace(/^\/+|\/+$/g, '');

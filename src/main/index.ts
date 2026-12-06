@@ -35,6 +35,10 @@ import { insertProperties } from '../commands/insert-properties.js';
 import { openTaskForm } from '../ui/task-form.js';
 import { TaskMatrixSettingTab } from '../settings/task-matrix-tab.js';
 import { applyTaskTemplate, isInsideTasksRoot } from '../data/template.js';
+
+function fileName(path: string): string {
+	return path.split('/').pop() ?? path;
+}
 import { openGuide } from '../commands/open-guide.js';
 import { TaskParamSuggest, currentLocale, defaultParamLines } from '../editor/param-suggest.js';
 import { buildNewListItem, detectParamLocale, isTopLevelCheckboxLine } from '../editor/list-params.js';
@@ -46,9 +50,39 @@ export default class TaskMatrixPlugin extends Plugin {
 	/** Отписка от событий хранилища (`TaskStore.observe`). */
 	private unsubscribeStore?: () => void;
 	/** Обработчик создания файлов для автошаблона. */
+		/** Apply task template for new notes, and create _domain.md for new domain folders. */
 	private readonly onCreateFile = (file: unknown): void => {
-		void this.applyTemplate(file);
+		void this.handleCreate(file);
 	};
+
+	private async handleCreate(file: unknown): Promise<void> {
+		await this.applyTemplate(file);
+		await this.ensureDomainForNewFolder(file);
+	}
+
+	private async ensureDomainForNewFolder(file: unknown): Promise<void> {
+		// When a folder is created inside tasksRoot, create _domain.md inside it.
+		const anyFile = file as { path?: string; children?: unknown; extension?: string };
+		const path = typeof anyFile?.path === 'string' ? anyFile.path : '';
+		if (!path) return;
+		const isFolder = Array.isArray(anyFile.children) && !('extension' in (anyFile as object));
+		if (!isFolder) return;
+		const root = this.settings.tasksRoot.replace(/^\/+|\/+$/g, '');
+		if (!root) return;
+		const rel = path.startsWith(`${root}/`) ? path.slice(root.length + 1) : '';
+		if (!rel || rel.includes('/')) return; // only direct child domain folders
+		const name = rel.split('/').pop() ?? rel;
+		if (name.startsWith('_')) return;
+		const domainFile = `${path}/_domain.md`;
+		if (this.app.vault.getAbstractFileByPath(domainFile)) return;
+		try {
+			await this.app.vault.create(domainFile, `---\ntype: domain\nlabel: ${name}\nweight: 0\nsubdomains: []\n---\n`);
+			this.store.invalidateAll();
+			this.refreshViews();
+		} catch {
+			// ignore (may already exist due to race)
+		}
+	}
 
 	/**
 	 * Enter в конце пункта файла-списка создаёт новый пункт с параметрами.
@@ -156,6 +190,7 @@ export default class TaskMatrixPlugin extends Plugin {
 				void insertProperties(this.app, null, {
 					invalidateFile: (path) => this.store.invalidateFile(path),
 					refresh: () => this.refreshViews(),
+					settings: this.settings,
 				});
 			},
 		});

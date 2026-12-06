@@ -419,7 +419,16 @@ export function renderEditForm(
 	// --- Трудозатраты: свободный ввод ---
 	const effortInput = textInput(`${PREFIX}-edit-effort-input`, 'text', task.effort);
 	effortInput.placeholder = t('form.effort.placeholder');
+	effortInput.setAttribute('list', `${PREFIX}-edit-effort-options`);
+	const effortList = document.createElement('datalist');
+	effortList.id = `${PREFIX}-edit-effort-options`;
+	['15m','30m','45m','1h','2h','4h'].forEach((v) => {
+		const opt = document.createElement('option');
+		opt.value = v;
+		effortList.appendChild(opt);
+	});
 	field(t('card.meta.effort'), effortInput);
+	form.appendChild(effortList);
 
 	// --- Энергия ---
 	const energySelect = selectEl(

@@ -13,17 +13,19 @@ describe('list params (§7.10)', () => {
 		expect(detectParamLocale('plain text', 'ru')).toBe('ru');
 	});
 
-	it('новый пункт содержит параметры и курсор в заголовке', () => {
+	it('новый пункт содержит параметры, идентификатор и курсор в заголовке', () => {
 		const built = buildNewListItem(0, '-', 'en');
-		expect(built.text).toBe('\n- [ ] \n  - Priority: \n  - Due: \n  - Effort: \n  - Energy: ');
+		expect(built.text).toContain('\n- [ ] \n  - Priority: \n  - Due: \n  - Effort: \n  - Energy: ');
+		expect(built.text).toMatch(/\n  - Id: tm-[a-z0-9]+$/);
 		expect(built.lineDelta).toBe(1);
 		expect(built.cursorCh).toBe('- [ ] '.length);
 	});
 
-	it('русские ключи и отступ сохраняются', () => {
+	it('новый пункт всегда содержит английские ключи и идентификатор', () => {
 		const built = buildNewListItem(4, '*', 'ru');
 		expect(built.text).toContain('    * [ ] ');
-		expect(built.text).toContain('      - Приоритет: ');
+		expect(built.text).toContain('      - Priority: ');
+		expect(built.text).toMatch(/\n      - Id: tm-[a-z0-9]+$/);
 		expect(built.cursorCh).toBe('    * [ ] '.length);
 	});
 

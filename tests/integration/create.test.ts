@@ -4,6 +4,10 @@ import * as obsidian from 'obsidian';
 import { renderTaskForm, type TaskFormData } from '../../src/ui/task-form.js';
 import type { TaskMatrixSettings, DomainDef } from '../../src/model/types.js';
 
+vi.mock('../../src/core/ids.js', () => ({
+	generateId: () => 'tm-00000000',
+}));
+
 // В одном jsdom-окружении Vitest `document` разделяется между всеми тестами одного
 // файла. Переустанавливаем свежий фейковый документ перед каждым тестом, чтобы
 // состояние DOM не просачивалось между тестами и не ломало их изоляцию.
@@ -406,7 +410,7 @@ describe('create form — создание пункта списка (§7.10, FR
 
 		expect(modifiedPath).toBe('Tasks/Work/Plan.md');
 		expect(modifiedBody).toBe(
-			'- [ ] First item\n  - Priority: high\n- [ ] Second item\n\n- [ ] [[https://example.com|New item]]\n  - Priority: high\n  - Due: 2026-12-20\n  - Description: Описание пункта\n',
+			'- [ ] First item\n  - Priority: high\n- [ ] Second item\n\n- [ ] [[https://example.com|New item]]\n  - Priority: high\n  - Due: 2026-12-20\n  - Effort: \n  - Energy: \n  - Id: tm-00000000\n  - Description: Описание пункта\n',
 		);
 		expect(notice).not.toHaveBeenCalled();
 	});
@@ -425,7 +429,7 @@ describe('create form — создание пункта списка (§7.10, FR
 
 		await submitForm();
 
-		expect(modifiedBody).toBe('---\ntype: list\n---\n\n- [ ] Only item\n  - Priority: high');
+		expect(modifiedBody).toBe('---\ntype: list\n---\n\n- [ ] Only item\n  - Priority: high\n  - Due: \n  - Effort: \n  - Energy: \n  - Id: tm-00000000');
 	});
 
 	it('сохраняет пустую строку-разделитель между пунктами', async () => {
@@ -443,7 +447,7 @@ describe('create form — создание пункта списка (§7.10, FR
 		await submitForm();
 
 		expect(modifiedBody).toBe(
-			'- [ ] First item\n\n- [ ] Second item\n\n- [ ] Third item\n  - Priority: high\n',
+			'- [ ] First item\n\n- [ ] Second item\n\n- [ ] Third item\n  - Priority: high\n  - Due: \n  - Effort: \n  - Energy: \n  - Id: tm-00000000\n',
 		);
 	});
 
@@ -462,7 +466,7 @@ describe('create form — создание пункта списка (§7.10, FR
 		await submitForm();
 
 		expect(modifiedBody).toBe(
-			'- [ ] First item\r\n  - Priority: high\r\n- [ ] Second item\r\n\r\n- [ ] New item\r\n  - Priority: high\r\n',
+			'- [ ] First item\r\n  - Priority: high\r\n- [ ] Second item\r\n\r\n- [ ] New item\r\n  - Priority: high\r\n  - Due: \r\n  - Effort: \r\n  - Energy: \r\n  - Id: tm-00000000\r\n',
 		);
 	});
 
@@ -479,19 +483,19 @@ describe('create form — создание пункта списка (§7.10, FR
 
 		await submitForm();
 
-		expect(modifiedBody).toBe('\n- [ ] Plain item');
+		expect(modifiedBody).toBe('\n- [ ] Plain item\n  - Priority: \n  - Due: \n  - Effort: \n  - Energy: \n  - Id: tm-00000000');
 	});
 });
 
-describe('create form — формат списка недоступен без файлов-списков', () => {
-	it('опция «список» недоступна в селекте формата', async () => {
+describe('create form — формат списка доступен всегда (файл создаётся при необходимости)', () => {
+	it('опция «список» доступна в селекте формата даже без файлов-списков', async () => {
 		const app = createHarness([]);
 		const { container } = renderForm(app);
 
 		const formatSelect = container.querySelector('.task-matrix-form-format-select') as HTMLSelectElement;
 		const listOption = Array.from(formatSelect.options).find((o) => o.value === 'list');
 		expect(listOption).toBeDefined();
-		expect(listOption?.disabled).toBe(true);
+		expect(listOption?.disabled).toBe(false);
 
 		// по умолчанию выбран «заметка»
 		expect(formatSelect.value).toBe('note');

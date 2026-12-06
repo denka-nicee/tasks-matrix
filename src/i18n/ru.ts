@@ -95,6 +95,7 @@ export const ru = {
 	'panel.button.add': '+',
 	'card.meta.priority': 'Приоритет',
 	'card.meta.due': 'Срок',
+	'card.invalidParams': 'Неверный параметр',
 	'card.meta.effort': 'Трудозатраты',
 	'card.meta.energy': 'Энергия',
 	'card.quadrant.auto': 'авто',

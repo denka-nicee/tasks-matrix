@@ -164,6 +164,10 @@ export function renderTaskCard(
 			`${PREFIX}-chip--energy`,
 		);
 	}
+	const invalid = (task as Task & { _invalidParams?: string[] })._invalidParams;
+	if (invalid && invalid.length > 0) {
+		chip(undefined, '!', `${t('card.invalidParams')}: ${invalid.join(', ')}`, `${PREFIX}-chip--warn`);
+	}
 	if (subtasks.total > 0) {
 		chip(
 			undefined,

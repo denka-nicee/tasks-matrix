@@ -39,6 +39,8 @@ export interface ListItem {
 	description?: string;    // значение `Description` (многострочное)
 	subtasks: { total: number; done: number };
 	raw?: string[];          // неизвестные подпункты, не потеряны
+	/** Param keys/values that look invalid (for UI warning). */
+	invalidParams?: string[];
 }
 
 type ListParam =
@@ -101,7 +103,39 @@ function statusOf(char: string): Status {
 	}
 }
 
+function isValidParamValue(key: ListParam, value: string): boolean {
+	if (value.trim() === '') return true; // empty is allowed (user can fill later)
+	switch (key) {
+		case 'priority':
+			return /^(high|medium|low)$/i.test(value.trim());
+		case 'energy':
+			return /^(high|medium|low)$/i.test(value.trim());
+		case 'due':
+			return /^(\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})$/.test(value.trim());
+		case 'effort':
+			return /^(\d+(\.\d+)?\s*(m|min|mins|minute|minutes|h|hr|hrs|hour|hours))$/i.test(value.trim()) || /^(\d+)\s*:(\d{1,2})$/.test(value.trim());
+		case 'quadrant':
+			return /^(q[1-4]|[1-4])$/i.test(value.trim());
+		case 'completed':
+			return /^\d{4}-\d{2}-\d{2}(T.*)?$/.test(value.trim());
+		case 'boost':
+			return Number.isFinite(Number(value.trim()));
+		case 'id':
+			return /^tm-[a-z0-9]+$/i.test(value.trim()) || value.trim().length > 0;
+		case 'depends-on':
+		case 'subdomain':
+		case 'description':
+			return true;
+		default:
+			return true;
+	}
+}
+
 function applyParam(item: ListItem, key: ListParam, value: string): void {
+	if (!isValidParamValue(key, value)) {
+		item.invalidParams = item.invalidParams ?? [];
+		item.invalidParams.push(`${key}:${value}`);
+	}
 	switch (key) {
 		case 'description':
 			item.description = value;
@@ -207,6 +241,7 @@ export function parseList(
 	let openKey: ListParam | null = null;
 	let openIndent = 0;
 	const openValue: string[] = [];
+	const seenKeys = new Set<ListParam>(); // ключи, уже применённые для текущего пункта
 
 	function closeParam(item: ListItem | null): void {
 		if (openKey !== null && item !== null) {
@@ -215,6 +250,10 @@ export function parseList(
 		openKey = null;
 		openIndent = 0;
 		openValue.length = 0;
+	}
+
+	function startItem(): void {
+		seenKeys.clear();
 	}
 
 	for (let index = 0; index < lines.length; index++) {
@@ -233,6 +272,7 @@ export function parseList(
 				linkResolver,
 			);
 			items.push(current);
+			startItem();
 			continue;
 		}
 
@@ -249,11 +289,20 @@ export function parseList(
 			if (param !== null) {
 				const key = ALIAS_TO_KEY[(param[1] ?? '').trim()];
 				if (key !== undefined) {
+					if (seenKeys.has(key)) {
+						// дубль ключа в одном пункте — помечаем и игнорируем значение.
+						if (current !== null) {
+							current.invalidParams = current.invalidParams ?? [];
+							current.invalidParams.push(`duplicate:${key}`);
+						}
+						continue;
+					}
 					closeParam(current);
 					openKey = key;
 					openIndent = indent;
 					openValue.length = 0;
 					openValue.push(param[2] ?? '');
+					seenKeys.add(key);
 					continue;
 				}
 			}
@@ -278,5 +327,21 @@ export function parseList(
 	}
 
 	closeParam(current);
+	// Flag missing core params for UI warning (do not mutate content here).
+	for (const item of items) {
+		const missing: string[] = [];
+		if (!item.priority) missing.push('priority');
+		if (!item.due) missing.push('due');
+		if (!item.effort) missing.push('effort');
+		if (!item.energy) missing.push('energy');
+		if (!item.itemId) missing.push('id');
+		if (missing.length > 0) {
+			item.invalidParams = item.invalidParams ?? [];
+			for (const m of missing) {
+				const tag = `missing:${m}`;
+				if (!item.invalidParams.includes(tag)) item.invalidParams.push(tag);
+			}
+		}
+	}
 	return items;
 }

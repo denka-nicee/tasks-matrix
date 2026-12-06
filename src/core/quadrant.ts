@@ -62,8 +62,15 @@ export function autoQuadrant(
 	today: Date,
 	urgentWithinDays: number,
 ): Quadrant {
+	const normalized = typeof priority === 'string' ? priority.trim().toLowerCase() : '';
+	const alias: Record<string, string> = {
+		'high': 'high', '\u0432\u044b\u0441\u043e\u043a\u0438\u0439': 'high', '\u0432\u044b\u0441\u043e\u043a\u0430\u044f': 'high', '\u0432\u044b\u0441\u043e\u043a\u043e\u0435': 'high',
+		'medium': 'medium', '\u0441\u0440\u0435\u0434\u043d\u0438\u0439': 'medium', '\u0441\u0440\u0435\u0434\u043d\u044f\u044f': 'medium', '\u0441\u0440\u0435\u0434\u043d\u0435\u0435': 'medium',
+		'low': 'low', '\u043d\u0438\u0437\u043a\u0438\u0439': 'low', '\u043d\u0438\u0437\u043a\u0430\u044f': 'low', '\u043d\u0438\u0437\u043a\u043e\u0435': 'low',
+	};
+	const resolved = alias[normalized] ?? (normalized || undefined);
 	const important =
-		priority != null && importantPriorities.includes(priority);
+		resolved != null && importantPriorities.includes(resolved);
 	const urgent = isUrgent(due, today, urgentWithinDays);
 	if (important && urgent) return 'q1';
 	if (important && !urgent) return 'q2';

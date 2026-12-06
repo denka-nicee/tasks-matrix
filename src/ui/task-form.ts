@@ -23,6 +23,7 @@ import { App, Notice, TFile } from 'obsidian';
 import { createEl } from '../view/render.js';
 import { promptText } from './prompt.js';
 import { openOverlay } from './overlay.js';
+import { generateId } from '../core/ids.js';
 import { t, type I18nKey } from '../i18n/index.js';
 import type {
 	TaskMatrixSettings,
@@ -119,10 +120,13 @@ function buildListItemBlock(data: TaskFormData): string {
 	const lines: string[] = [];
 	const title = data.link ? `[[${data.link}|${data.title}]]` : data.title;
 	lines.push(`- [ ] ${title}`);
-	if (data.priority) lines.push(`  - Priority: ${data.priority}`);
-	if (data.due) lines.push(`  - Due: ${data.due}`);
-	if (data.effort) lines.push(`  - Effort: ${data.effort}`);
-	if (data.energy) lines.push(`  - Energy: ${data.energy}`);
+	// Все базовые параметры пишутся всегда — даже пустые, чтобы пункт можно было
+	// позже доредактировать и чтобы он участвовал в сортировке/квадрантах.
+	lines.push(`  - Priority: ${data.priority || ''}`);
+	lines.push(`  - Due: ${data.due || ''}`);
+	lines.push(`  - Effort: ${data.effort || ''}`);
+	lines.push(`  - Energy: ${data.energy || ''}`);
+	lines.push(`  - Id: ${generateId()}`);
 	if (data.subdomain) lines.push(`  - Subdomain: ${data.subdomain}`);
 	if (data.description) lines.push(`  - Description: ${data.description}`);
 	return lines.join('\n');
@@ -209,7 +213,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		attr: { role: 'alert' },
 	});
 	let format = settings.defaultFormat ?? 'note';
-	const listAvailable = listFiles.length > 0;
+	const listAvailable = true; // allow creating a list file from the form
 
 	// --- Заголовок ---
 	const header = createEl('h2', { cls: `${PREFIX}-form-title`, text: t('form.title') });
@@ -252,12 +256,8 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	};
 
 	addFormatOption('note', 'settings.format.note');
-	if (listAvailable) {
-		addFormatOption('list', 'settings.format.list');
-	} else {
-		addFormatOption('list', 'settings.format.list', true);
-	}
-	if (!listAvailable && format === 'list') format = 'note';
+	addFormatOption('list', 'settings.format.list');
+	// list format is always available; file will be created if needed
 	formatSelect.value = format;
 
 	formatSelect.addEventListener('change', () => {
@@ -269,13 +269,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	formatField.appendChild(formatSelect);
 	form.appendChild(formatField);
 
-	if (!listAvailable) {
-		const hint = createEl('p', {
-			cls: `${PREFIX}-form-hint`,
-			text: t('form.error.listUnavailable'),
-		});
-		form.appendChild(hint);
-	}
+
 
 	// --- Домен (только заметка) ---
 	const domainField = createEl('div', { cls: `${PREFIX}-form-field` });
@@ -393,17 +387,57 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		attr: { id: `${PREFIX}-form-listfile` },
 	}) as HTMLSelectElement;
 
-	for (const listFile of listFiles) {
-		const option = createEl('option', {
-			attr: { value: listFile },
-			text: listFile.split('/').pop() ?? listFile,
-		}) as HTMLOptionElement;
+	const addListFileOption = (value: string): void => {
+		if (Array.from(listFileSelect.options).some((o) => o.value === value)) return;
+		const option = createEl('option', { attr: { value }, text: value.split('/').pop() ?? value }) as HTMLOptionElement;
 		listFileSelect.appendChild(option);
+	};
+	for (const listFile of [...new Set(listFiles)]) addListFileOption(listFile);
+	if (listFiles.length === 0) {
+		const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
+		const defaultDomain = (domains.find((d) => d.id === 'inbox') ?? domains[0])?.id ?? 'Inbox';
+		const defaultPath = root ? `${root}/${defaultDomain}/list.md` : `${defaultDomain}/list.md`;
+		addListFileOption(defaultPath);
 	}
-	if (listFiles.length > 0) listFileSelect.value = listFiles[0] ?? '';
+	if (listFileSelect.options.length > 0) listFileSelect.value = listFileSelect.options[0]!.value;
 
+	// Keep default list file in sync with selected domain when no existing list files were found.
+	const syncDefaultListFile = (): void => {
+		if (listFiles.length > 0) return;
+		const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
+		const domainId = domainSelect.value || 'Inbox';
+		const candidate = root ? `${root}/${domainId}/list.md` : `${domainId}/list.md`;
+		const current = listFileSelect.value;
+		const currentIsDefault = /(^|\/)list\.md$/.test(current);
+		const hasCandidate = Array.from(listFileSelect.options).some((o) => o.value === candidate);
+		if (!hasCandidate) {
+			const option = createEl('option', { attr: { value: candidate }, text: 'list.md' }) as HTMLOptionElement;
+			listFileSelect.appendChild(option);
+		}
+		if (!current || currentIsDefault) listFileSelect.value = candidate;
+	};
+	domainSelect.addEventListener('change', syncDefaultListFile);
+	syncDefaultListFile();
+
+	const listFileAdd = createEl('button', { cls: `${PREFIX}-form-add`, attr: { type: 'button', 'aria-label': t('panel.button.add') }, text: t('panel.button.add') });
+	listFileAdd.addEventListener('click', () => {
+		void (async () => {
+			const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
+			const domainId = domainSelect.value || 'Inbox';
+			const suggested = root ? `${root}/${domainId}/list.md` : `${domainId}/list.md`;
+			const value = await promptText({ title: t('form.field.listFile'), placeholder: suggested });
+			if (!value) return;
+			const normalized = value.endsWith('.md') ? value : `${value}.md`;
+			if (!Array.from(listFileSelect.options).some((o) => o.value === normalized)) {
+				const option = createEl('option', { attr: { value: normalized }, text: normalized.split('/').pop() ?? normalized }) as HTMLOptionElement;
+				listFileSelect.appendChild(option);
+			}
+			listFileSelect.value = normalized;
+		})();
+	});
 	listFileField.appendChild(listFileLabel);
 	listFileField.appendChild(listFileSelect);
+	listFileField.appendChild(listFileAdd);
 	form.appendChild(listFileField);
 
 	// --- Приоритет ---
@@ -589,8 +623,9 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 
 	function updateVisibility(): void {
 		const isNote = format === 'note';
-		domainField.classList.toggle('task-matrix-hidden', !isNote);
-		subdomainField.classList.toggle('task-matrix-hidden', !isNote);
+		// Show domain/subdomain for both modes (note path uses them; list mode uses them to place default list file).
+		domainField.classList.toggle('task-matrix-hidden', false);
+		subdomainField.classList.toggle('task-matrix-hidden', false);
 		listFileField.classList.toggle('task-matrix-hidden', isNote);
 	}
 
@@ -630,6 +665,24 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 			if (format === 'note') {
 				await writeNote(app, data, settings, invalidateFile, refresh);
 			} else {
+				// Ensure selected/default list file exists (create domain folder + _domain.md + list.md as needed).
+				const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
+				const domain = (data.domain && data.domain !== 'inbox') ? data.domain : 'Inbox';
+				const folder = root ? `${root}/${domain}` : domain;
+				const listPath = data.listFile || (root ? `${root}/${domain}/list.md` : `${domain}/list.md`);
+				const existingFolder = app.vault.getAbstractFileByPath(folder);
+				if (!existingFolder) {
+					await app.vault.createFolder(folder).catch(() => {});
+				}
+				const domainFile = `${folder}/_domain.md`;
+				if (!app.vault.getAbstractFileByPath(domainFile)) {
+					await app.vault.create(domainFile, `---\ntype: domain\nlabel: ${domain}\nweight: 0\nsubdomains: []\n---\n`).catch(() => {});
+				}
+				const existingList = app.vault.getAbstractFileByPath(listPath);
+				if (!existingList) {
+					await app.vault.create(listPath, `---\ntype: list\n---\n`).catch(() => {});
+				}
+				data.listFile = listPath;
 				await writeListItem(app, data, invalidateFile, refresh);
 			}
 		} catch {

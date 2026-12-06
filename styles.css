@@ -931,3 +931,11 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		width: 100%;
 	}
 }
+
+
+/* Invalid param warning */
+.task-matrix-chip--warn {
+	border-color: var(--text-error);
+	color: var(--text-error);
+	font-weight: 600;
+}
