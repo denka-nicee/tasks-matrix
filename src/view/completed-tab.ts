@@ -14,7 +14,7 @@
 
 import { App, TFile } from 'obsidian';
 
-import { createEl } from './render.js';
+import { createDiv, createEl } from './render.js';
 import type { Task } from '../model/types.js';
 import type { ViewState } from './state.js';
 import { renderTaskCard } from '../ui/task-card.js';
@@ -73,7 +73,7 @@ export function renderCompletedTab(
 	container.replaceChildren();
 
 	if (sorted.length === 0) {
-		const empty = createEl('div', { cls: `${PREFIX}-empty` });
+		const empty = createDiv({ cls: `${PREFIX}-empty` });
 		const title = createEl('h3', {
 			cls: `${PREFIX}-empty-title`,
 			text: t('view.empty.title'),
@@ -103,7 +103,7 @@ export function renderCompletedTab(
 			byDomain.set(task.domain, group);
 		}
 		for (const [domainId, domainTasks] of byDomain) {
-			const block = createEl('div', {
+			const block = createDiv({
 				cls: `${PREFIX}-domain-block`,
 				attr: { 'data-domain': domainId },
 			});
@@ -112,7 +112,7 @@ export function renderCompletedTab(
 				text: domainId,
 			});
 			block.appendChild(title);
-			const cards = createEl('div', { cls: `${PREFIX}-domain-cards` });
+			const cards = createDiv({ cls: `${PREFIX}-domain-cards` });
 			for (const task of domainTasks) {
 				renderCard(cards, task);
 			}

@@ -6,7 +6,7 @@
  * Кнопка создания задачи отделена и подписана.
  */
 
-import { createEl } from '../view/render.js';
+import { createDiv, createEl, createSpan } from '../view/render.js';
 import type { ViewState } from '../view/state.js';
 import { t } from '../i18n/index.js';
 
@@ -41,7 +41,7 @@ function renderSegmented(
 	label: string,
 	options: SegmentOption[],
 ): void {
-	const group = createEl('div', {
+	const group = createDiv({
 		cls: `${PREFIX}-segmented`,
 		attr: { role: 'group', 'aria-label': label },
 	});
@@ -66,7 +66,7 @@ export function renderPanel(
 	actions: PanelActions = {},
 	counts?: PanelCounts,
 ): HTMLElement {
-	const panel = createEl('div', { cls: `${PREFIX}-panel` });
+	const panel = createDiv({ cls: `${PREFIX}-panel` });
 
 	// Режим: матрица / список.
 	renderSegmented(panel, t('panel.mode.label'), [
@@ -121,7 +121,7 @@ export function renderPanel(
 	}
 
 	// Вкладки активные / завершённые.
-	const tabs = createEl('div', {
+	const tabs = createDiv({
 		cls: `${PREFIX}-tabs`,
 		attr: { role: 'tablist', 'aria-label': t('panel.tabs.label') },
 	});
@@ -152,8 +152,8 @@ export function renderPanel(
 		cls: `${PREFIX}-button-add`,
 		attr: { type: 'button', 'aria-label': t('panel.button.new-task') },
 	});
-	add.appendChild(createEl('span', { cls: `${PREFIX}-button-add-icon`, text: '+' }));
-	add.appendChild(createEl('span', { cls: `${PREFIX}-button-add-text`, text: t('panel.button.new-task') }));
+	add.appendChild(createSpan({ cls: `${PREFIX}-button-add-icon`, text: '+' }));
+	add.appendChild(createSpan({ cls: `${PREFIX}-button-add-text`, text: t('panel.button.new-task') }));
 	add.addEventListener('click', () => actions.onAdd?.());
 	panel.appendChild(add);
 

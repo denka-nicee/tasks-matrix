@@ -16,7 +16,7 @@
 
 import { App, Notice, TFile } from 'obsidian';
 
-import { createEl } from '../view/render.js';
+import { createDiv, createEl, createSpan } from '../view/render.js';
 import { openOverlay } from './overlay.js';
 import { t, type I18nKey } from '../i18n/index.js';
 import type { Status, Task, TaskMatrixSettings } from '../model/types.js';
@@ -364,7 +364,7 @@ export function renderEditForm(
 	const isNote = task.source === 'note';
 
 	const form = createEl('form', { cls: `${PREFIX}-edit-form` });
-	const error = createEl('div', {
+	const error = createDiv({
 		cls: `${PREFIX}-edit-error`,
 		attr: { role: 'alert' },
 	});
@@ -372,7 +372,7 @@ export function renderEditForm(
 	form.appendChild(createEl('h2', { cls: `${PREFIX}-edit-title`, text: t('menu.edit') }));
 
 	const field = (label: string, control: HTMLElement): void => {
-		const wrap = createEl('div', { cls: `${PREFIX}-edit-field` });
+		const wrap = createDiv({ cls: `${PREFIX}-edit-field` });
 		wrap.appendChild(createEl('label', { cls: `${PREFIX}-edit-label`, text: label }));
 		wrap.appendChild(control);
 		form.appendChild(wrap);
@@ -387,7 +387,7 @@ export function renderEditForm(
 	form.appendChild(error);
 
 	// --- Формат (только отображение, изменить нельзя) ---
-	const formatValue = createEl('span', {
+	const formatValue = createSpan({
 		cls: `${PREFIX}-edit-format`,
 		text: isNote ? t('settings.format.note') : t('settings.format.list'),
 	});
@@ -420,10 +420,10 @@ export function renderEditForm(
 	const effortInput = textInput(`${PREFIX}-edit-effort-input`, 'text', task.effort);
 	effortInput.placeholder = t('form.effort.placeholder');
 	effortInput.setAttribute('list', `${PREFIX}-edit-effort-options`);
-	const effortList = document.createElement('datalist');
+	const effortList = createEl('datalist') as HTMLDataListElement;
 	effortList.id = `${PREFIX}-edit-effort-options`;
 	['15m','30m','45m','1h','2h','4h'].forEach((v) => {
-		const opt = document.createElement('option');
+		const opt = createEl('option') as HTMLOptionElement;
 		opt.value = v;
 		effortList.appendChild(opt);
 	});
@@ -465,7 +465,7 @@ export function renderEditForm(
 	field(t('menu.status'), statusSelect);
 
 	// --- Кнопки ---
-	const buttons = createEl('div', { cls: `${PREFIX}-edit-buttons` });
+	const buttons = createDiv({ cls: `${PREFIX}-edit-buttons` });
 	const cancelButton = createEl('button', {
 		cls: `${PREFIX}-edit-cancel`,
 		attr: { type: 'button' },
@@ -560,7 +560,7 @@ export function renderEditForm(
  * Открывает форму правки в модальном оверлее активного окна.
  */
 export function openEditForm(options: EditFormOptions): void {
-	const container = document.createElement('div');
+	const container = createDiv();
 	let overlay: ReturnType<typeof openOverlay> | undefined;
 	const controller = renderEditForm(container, {
 		...options,

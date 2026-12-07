@@ -20,7 +20,7 @@ import type { App } from 'obsidian';
 
 import { parseDomainFrontmatter, sortDomains } from '../core/domain.js';
 import type { DomainDef, SubdomainDef } from '../model/types.js';
-import { createEl } from '../view/render.js';
+import { createDiv, createEl, createSpan } from '../view/render.js';
 import { promptText } from '../ui/prompt.js';
 import { t } from '../i18n/index.js';
 
@@ -253,9 +253,9 @@ export class DomainsPage extends SettingPage {
 
 	private renderDomain(domain: DomainDef, root: string): HTMLElement {
 		const { app, onChange } = this.options;
-		const block = createEl('div', { cls: `${PREFIX}-settings-domain` });
+		const block = createDiv({ cls: `${PREFIX}-settings-domain` });
 
-		const header = createEl('div', { cls: `${PREFIX}-settings-domain-header` });
+		const header = createDiv({ cls: `${PREFIX}-settings-domain-header` });
 		header.appendChild(
 			createEl('strong', {
 				cls: `${PREFIX}-settings-domain-name`,
@@ -263,7 +263,7 @@ export class DomainsPage extends SettingPage {
 			}),
 		);
 		header.appendChild(
-			createEl('span', {
+			createSpan({
 				cls: `${PREFIX}-settings-domain-id`,
 				text: domain.id,
 			}),
@@ -282,7 +282,7 @@ export class DomainsPage extends SettingPage {
 		// Icon.
 		const iconInput = createEl('input', {
 			cls: `${PREFIX}-settings-domain-icon`,
-			attr: { type: 'text', placeholder: 'icon', 'aria-label': 'icon' },
+			attr: { type: 'text', placeholder: 'Icon', 'aria-label': 'Icon' },
 		}) as HTMLInputElement;
 		iconInput.value = domain.icon ?? '';
 		iconInput.addEventListener('change', () => {
@@ -298,8 +298,8 @@ export class DomainsPage extends SettingPage {
 			attr: {
 				type: 'number',
 				step: '1',
-				placeholder: 'weight',
-				'aria-label': 'weight',
+				placeholder: 'Weight',
+				'aria-label': 'Weight',
 			},
 		}) as HTMLInputElement;
 		weightInput.value = String(domain.weight);
@@ -310,7 +310,7 @@ export class DomainsPage extends SettingPage {
 		block.appendChild(weightInput);
 
 		// Subdomains.
-		const subList = createEl('div', { cls: `${PREFIX}-settings-subdomains` });
+		const subList = createDiv({ cls: `${PREFIX}-settings-subdomains` });
 		for (const subdomain of domain.subdomains) {
 			subList.appendChild(this.renderSubdomain(domain, subdomain, persist));
 		}
@@ -346,9 +346,9 @@ export class DomainsPage extends SettingPage {
 		subdomain: SubdomainDef,
 		persist: () => Promise<void>,
 	): HTMLElement {
-		const row = createEl('div', { cls: `${PREFIX}-settings-subdomain` });
+		const row = createDiv({ cls: `${PREFIX}-settings-subdomain` });
 		row.appendChild(
-			createEl('span', {
+			createSpan({
 				cls: `${PREFIX}-settings-subdomain-id`,
 				text: subdomain.id,
 			}),
@@ -359,8 +359,8 @@ export class DomainsPage extends SettingPage {
 			attr: {
 				type: 'number',
 				step: '1',
-				placeholder: 'weight',
-				'aria-label': 'subdomain weight',
+				placeholder: 'Weight',
+				'aria-label': 'Subdomain weight',
 			},
 		}) as HTMLInputElement;
 		weightInput.value = String(subdomain.weight);

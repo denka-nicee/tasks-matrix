@@ -7,6 +7,7 @@
  */
 
 const PREFIX = 'task-matrix';
+const XHTML = 'http://www.w3.org/1999/xhtml';
 
 export interface OverlayHandle {
 	close(): void;
@@ -16,12 +17,12 @@ export function openOverlay(content: HTMLElement): OverlayHandle {
 	const doc =
 		(window as unknown as { activeDocument?: Document }).activeDocument ?? document;
 
-	const overlay = doc.createElement('div');
+	const overlay = doc.createElementNS(XHTML, 'div');
 	overlay.className = `${PREFIX}-overlay`;
 	overlay.setAttribute('role', 'dialog');
 	overlay.setAttribute('aria-modal', 'true');
 
-	const panel = doc.createElement('div');
+	const panel = doc.createElementNS(XHTML, 'div');
 	panel.className = `${PREFIX}-modal`;
 	panel.appendChild(content);
 	overlay.appendChild(panel);

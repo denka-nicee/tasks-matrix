@@ -26,7 +26,7 @@ import {
 	ensureDomainFolder,
 } from '../data/domains-ops.js';
 import { resetBoost, writeBoost, calculateBoost } from './reorder.js';
-import { renderDashboard, createEl } from './render.js';
+import { renderDashboard, createDiv, createEl } from './render.js';
 import { renderCompletedTab } from './completed-tab.js';
 import { initialViewState, type ViewState } from './state.js';
 import { renderTaskMenu, type TaskMenuActions } from '../ui/task-menu.js';
@@ -35,6 +35,8 @@ import { openEditForm } from '../ui/edit-form.js';
 import { createDescriptionLoader, type DescriptionLoader } from '../ui/description.js';
 import { bindEscapeClose, bindOutsideClose, focusFirst } from '../ui/a11y.js';import { addDictionaryEntry } from '../settings/dictionaries.js';
 import { setLocale, t, type I18nKey } from '../i18n/index.js';
+
+const XHTML = 'http://www.w3.org/1999/xhtml';
 
 /** Язык интерфейса по настройкам (§7.11). */
 function resolveViewLocale(locale: 'auto' | 'en' | 'ru'): 'en' | 'ru' {
@@ -218,12 +220,12 @@ export class TaskMatrixView extends ItemView {
 	/** Ненавязчивая отмена завершения: тост в активном окне (§7.13). */
 	private showUndoToast(task: Task, previous: Status): void {
 		const doc = this.contentEl.ownerDocument;
-		const toast = doc.createElement('div');
+		const toast = doc.createElementNS(XHTML, 'div');
 		toast.className = 'task-matrix-toast';
 		toast.setAttribute('role', 'status');
-		const text = doc.createElement('span');
+		const text = doc.createElementNS(XHTML, 'span');
 		text.textContent = `${t('notice.completed')}: ${task.displayTitle}`;
-		const undo = doc.createElement('button');
+		const undo = doc.createElementNS(XHTML, 'button') as HTMLButtonElement;
 		undo.className = 'task-matrix-toast-undo';
 		undo.type = 'button';
 		undo.textContent = t('notice.undo');
@@ -340,7 +342,7 @@ export class TaskMatrixView extends ItemView {
 	private openPriorityMenu(task: Task, anchor: HTMLElement): void {
 		this.closeMenu();
 		const doc = this.contentEl.ownerDocument;
-		const menu = createEl('div', { cls: 'task-matrix-menu task-matrix-menu--floating' });
+		const menu = createDiv({ cls: 'task-matrix-menu task-matrix-menu--floating' });
 		const options: Array<{ id: string; label: string }> = [
 			{ id: '', label: '—' },
 			...this.settings.priorities.map((def) => {

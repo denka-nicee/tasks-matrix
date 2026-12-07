@@ -20,7 +20,7 @@
 
 import { App, Notice, TFile } from 'obsidian';
 
-import { createEl } from '../view/render.js';
+import { createDiv, createEl } from '../view/render.js';
 import { promptText } from './prompt.js';
 import { openOverlay } from './overlay.js';
 import { generateId } from '../core/ids.js';
@@ -208,19 +208,18 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		select.value = value;
 	};
 
-	const titleError = createEl('div', {
+	const titleError = createDiv({
 		cls: `${PREFIX}-form-error`,
 		attr: { role: 'alert' },
 	});
 	let format = settings.defaultFormat ?? 'note';
-	const listAvailable = true; // allow creating a list file from the form
 
 	// --- Заголовок ---
 	const header = createEl('h2', { cls: `${PREFIX}-form-title`, text: t('form.title') });
 	form.appendChild(header);
 
 	// --- Название ---
-	const titleField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const titleField = createDiv({ cls: `${PREFIX}-form-field` });
 	const titleLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.title'),
@@ -236,7 +235,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(titleField);
 
 	// --- Формат ---
-	const formatField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const formatField = createDiv({ cls: `${PREFIX}-form-field` });
 	const formatLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.format'),
@@ -272,7 +271,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 
 
 	// --- Домен (только заметка) ---
-	const domainField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const domainField = createDiv({ cls: `${PREFIX}-form-field` });
 	const domainLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.domain'),
@@ -319,7 +318,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(domainField);
 
 	// --- Поддомен (только заметка) ---
-	const subdomainField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const subdomainField = createDiv({ cls: `${PREFIX}-form-field` });
 	const subdomainLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.subdomain'),
@@ -376,7 +375,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(subdomainField);
 
 	// --- Файл списка (только список) ---
-	const listFileField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const listFileField = createDiv({ cls: `${PREFIX}-form-field` });
 	const listFileLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.listFile'),
@@ -441,7 +440,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(listFileField);
 
 	// --- Приоритет ---
-	const priorityField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const priorityField = createDiv({ cls: `${PREFIX}-form-field` });
 	const priorityLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.priority'),
@@ -487,7 +486,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(priorityField);
 
 	// --- Срок ---
-	const dueField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const dueField = createDiv({ cls: `${PREFIX}-form-field` });
 	const dueLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.due'),
@@ -502,7 +501,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(dueField);
 
 	// --- Трудозатраты: свободный ввод минут/часов ---
-	const effortField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const effortField = createDiv({ cls: `${PREFIX}-form-field` });
 	const effortLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.effort'),
@@ -521,7 +520,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(effortField);
 
 	// --- Энергия ---
-	const energyField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const energyField = createDiv({ cls: `${PREFIX}-form-field` });
 	const energyLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.energy'),
@@ -566,7 +565,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(energyField);
 
 	// --- Ссылка ---
-	const linkField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const linkField = createDiv({ cls: `${PREFIX}-form-field` });
 	const linkLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.link'),
@@ -581,7 +580,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(linkField);
 
 	// --- Описание ---
-	const descField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const descField = createDiv({ cls: `${PREFIX}-form-field` });
 	const descLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.description'),
@@ -596,7 +595,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(descField);
 
 	// --- Кнопки ---
-	const buttons = createEl('div', { cls: `${PREFIX}-form-buttons` });
+	const buttons = createDiv({ cls: `${PREFIX}-form-buttons` });
 	const cancelBtn = createEl('button', {
 		cls: `${PREFIX}-form-cancel`,
 		attr: { type: 'button' },
@@ -752,7 +751,7 @@ async function writeListItem(
  * (тесты), форма рендерится напрямую в `document.body`.
  */
 export function openTaskForm(options: TaskFormOptions): void {
-	const container = document.createElement('div');
+	const container = createDiv();
 	let overlay: ReturnType<typeof openOverlay> | undefined;
 	const controller = renderTaskForm(container, {
 		...options,

@@ -7,7 +7,7 @@
  * long-press). DOM-only, без `innerHTML`.
  */
 
-import { createEl } from '../view/render.js';
+import { createDiv, createEl, createSpan } from '../view/render.js';
 import type { Task } from '../model/types.js';
 import { t, getLocale, type I18nKey } from '../i18n/index.js';
 import { formatDate, parseDate } from '../core/dates.js';
@@ -48,7 +48,7 @@ export function renderTaskCard(
 ): HTMLElement {
 	const { id, displayTitle, source, filePath, line, quadrant, quadrantSource, boost, description, subtasks, status } = task;
 
-	const card = createEl('div', {
+	const card = createDiv({
 		cls: `${PREFIX}-card${status === 'done' || status === 'canceled' ? ` ${PREFIX}-card--done` : ''}`,
 		attr: {
 			'data-id': id,
@@ -76,7 +76,7 @@ export function renderTaskCard(
 	checkboxWrap.appendChild(checkbox);
 	card.appendChild(checkboxWrap);
 
-	const body = createEl('div', { cls: `${PREFIX}-card-body` });
+	const body = createDiv({ cls: `${PREFIX}-card-body` });
 
 	const titleLink = createEl('a', {
 		cls: `${PREFIX}-title`,
@@ -104,16 +104,16 @@ export function renderTaskCard(
 
 	// Метаданные — чипы; у приоритета и энергии есть подпись, чтобы
 	// «Высокий» и «Высокая» не путались.
-	const meta = createEl('div', { cls: `${PREFIX}-meta` });
+	const meta = createDiv({ cls: `${PREFIX}-meta` });
 	const chip = (label: string | undefined, value: string, title: string, extraClass = ''): void => {
-		const el = createEl('span', {
+		const el = createSpan({
 			cls: `${PREFIX}-chip${extraClass ? ` ${extraClass}` : ''}`,
 			attr: { title },
 		});
 		if (label !== undefined) {
-			el.appendChild(createEl('span', { cls: `${PREFIX}-chip-key`, text: label }));
+			el.appendChild(createSpan({ cls: `${PREFIX}-chip-key`, text: label }));
 		}
-		el.appendChild(createEl('span', { cls: `${PREFIX}-chip-value`, text: value }));
+		el.appendChild(createSpan({ cls: `${PREFIX}-chip-value`, text: value }));
 		meta.appendChild(el);
 	};
 
@@ -131,8 +131,8 @@ export function renderTaskCard(
 					title: `${t('card.meta.priority')}: ${label}`,
 				},
 			});
-			button.appendChild(createEl('span', { cls: `${PREFIX}-chip-key`, text: t('card.meta.priority') }));
-			button.appendChild(createEl('span', { cls: `${PREFIX}-chip-value`, text: label }));
+			button.appendChild(createSpan({ cls: `${PREFIX}-chip-key`, text: t('card.meta.priority') }));
+			button.appendChild(createSpan({ cls: `${PREFIX}-chip-value`, text: label }));
 			button.addEventListener('click', (event) => {
 				event.stopPropagation();
 				actions.onSetPriority!(task, button);
@@ -187,7 +187,7 @@ export function renderTaskCard(
 	card.appendChild(body);
 
 	// Действия — иконки справа, чтобы не занимать место в тексте.
-	const actionsRow = createEl('div', { cls: `${PREFIX}-card-actions` });
+	const actionsRow = createDiv({ cls: `${PREFIX}-card-actions` });
 
 	const sourceButton = createEl('button', {
 		cls: `${PREFIX}-icon-button`,

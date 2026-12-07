@@ -10,7 +10,7 @@
  * поэтому здесь нет импорта `obsidian` и нет дублирования логики записи.
  */
 
-import { createEl } from '../view/render.js';
+import { createDiv, createEl, createSpan } from '../view/render.js';
 import type { Task, PriorityDef, Quadrant, Status } from '../model/types.js';
 import { t, type I18nKey } from '../i18n/index.js';
 
@@ -36,7 +36,7 @@ export function renderTaskMenu(
 	priorities: PriorityDef[],
 	actions: TaskMenuActions = {},
 ): HTMLElement {
-	const menu = createEl('div', { cls: `${PREFIX}-menu` });
+	const menu = createDiv({ cls: `${PREFIX}-menu` });
 
 	/** Кнопка пункта меню с данными действия. */
 	const item = (actionKey: keyof TaskMenuActions, labelKey: I18nKey): void => {
@@ -53,7 +53,7 @@ export function renderTaskMenu(
 	};
 
 	const separator = (): void => {
-		menu.appendChild(createEl('div', { cls: `${PREFIX}-menu-separator` }));
+		menu.appendChild(createDiv({ cls: `${PREFIX}-menu-separator` }));
 	};
 
 	// --- Открыть / Источник / Изменить ---
@@ -64,8 +64,8 @@ export function renderTaskMenu(
 	separator();
 
 	// --- Приоритет (селект из словаря) ---
-	const priorityField = createEl('div', { cls: `${PREFIX}-menu-field` });
-	const priorityLabel = createEl('span', {
+	const priorityField = createDiv({ cls: `${PREFIX}-menu-field` });
+	const priorityLabel = createSpan({
 		cls: `${PREFIX}-menu-field-label`,
 		text: t('menu.priority'),
 	});
@@ -95,8 +95,8 @@ export function renderTaskMenu(
 	menu.appendChild(priorityField);
 
 	// --- Квадрант (селект q1..q4 + «Авто») ---
-	const quadrantField = createEl('div', { cls: `${PREFIX}-menu-field` });
-	const quadrantLabel = createEl('span', {
+	const quadrantField = createDiv({ cls: `${PREFIX}-menu-field` });
+	const quadrantLabel = createSpan({
 		cls: `${PREFIX}-menu-field-label`,
 		text: t('menu.quadrant'),
 	});
@@ -140,14 +140,14 @@ export function renderTaskMenu(
 	separator();
 
 	// --- Статус: три явных кнопки-сегмента ---
-	const statusField = createEl('div', { cls: `${PREFIX}-menu-field` });
-	const statusLabel = createEl('span', {
+	const statusField = createDiv({ cls: `${PREFIX}-menu-field` });
+	const statusLabel = createSpan({
 		cls: `${PREFIX}-menu-field-label`,
 		text: t('menu.status'),
 	});
 	statusField.appendChild(statusLabel);
 
-	const statusRow = createEl('div', {
+	const statusRow = createDiv({
 		cls: `${PREFIX}-menu-status`,
 		attr: { role: 'group', 'aria-label': t('menu.status') },
 	});

@@ -35,10 +35,6 @@ import { insertProperties } from '../commands/insert-properties.js';
 import { openTaskForm } from '../ui/task-form.js';
 import { TaskMatrixSettingTab } from '../settings/task-matrix-tab.js';
 import { applyTaskTemplate, isInsideTasksRoot } from '../data/template.js';
-
-function fileName(path: string): string {
-	return path.split('/').pop() ?? path;
-}
 import { openGuide } from '../commands/open-guide.js';
 import { TaskParamSuggest, currentLocale, defaultParamLines } from '../editor/param-suggest.js';
 import { buildNewListItem, detectParamLocale, isTopLevelCheckboxLine } from '../editor/list-params.js';
