@@ -4,8 +4,8 @@
  * Поля: название, формат, домен, поддомен, файл-список, приоритет, срок,
  * трудозатраты, энергия, ссылка, описание. Селекты приоритета/трудозатрат/
  * энергии строятся из словарей настроек; «+» рядом с селектом добавляет
- * значение/домен/поддомен на месте. Если файлов-списков нет, формат «список»
- * недоступен.
+ * значение/домен/поддомен на месте. В формате «список» доступны только файлы
+ * выбранного домена; при их отсутствии создаётся `<root>/<domain>/list.md`.
  *
  * Заметка: путь `<root>/<domain>/<subdomain?>/<title>.md`, санитизация имени
  * (`\/:*?"<>|` → `-`), уникальность — суффикс ` (2)`.
@@ -78,6 +78,17 @@ export interface TaskFormController {
 
 function sanitizeFilename(name: string): string {
 	return name.replace(INVALID_FILENAME_CHARS, '-').trim();
+}
+
+/**
+ * Путь нового файла-списка: пункт всегда остаётся в папке выбранного домена.
+ * Голое имя дополняется `.md` и папкой домена, полный путь внутри домена — как есть.
+ */
+export function resolveListFilePath(input: string, domainFolder: string): string {
+	const trimmed = input.trim().replace(/^\/+/, '');
+	const withExt = trimmed.endsWith('.md') ? trimmed : `${trimmed}.md`;
+	const prefix = `${domainFolder}/`;
+	return withExt.startsWith(prefix) ? withExt : `${prefix}${withExt}`;
 }
 
 function buildNotePath(data: TaskFormData, settings: TaskMatrixSettings): string {
@@ -391,46 +402,45 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		const option = createEl('option', { attr: { value }, text: value.split('/').pop() ?? value }) as HTMLOptionElement;
 		listFileSelect.appendChild(option);
 	};
-	for (const listFile of [...new Set(listFiles)]) addListFileOption(listFile);
-	if (listFiles.length === 0) {
-		const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
-		const defaultDomain = (domains.find((d) => d.id === 'inbox') ?? domains[0])?.id ?? 'Inbox';
-		const defaultPath = root ? `${root}/${defaultDomain}/list.md` : `${defaultDomain}/list.md`;
-		addListFileOption(defaultPath);
-	}
-	if (listFileSelect.options.length > 0) listFileSelect.value = listFileSelect.options[0]!.value;
 
-	// Keep default list file in sync with selected domain when no existing list files were found.
-	const syncDefaultListFile = (): void => {
-		if (listFiles.length > 0) return;
-		const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
-		const domainId = domainSelect.value || 'Inbox';
-		const candidate = root ? `${root}/${domainId}/list.md` : `${domainId}/list.md`;
-		const current = listFileSelect.value;
-		const currentIsDefault = /(^|\/)list\.md$/.test(current);
-		const hasCandidate = Array.from(listFileSelect.options).some((o) => o.value === candidate);
-		if (!hasCandidate) {
-			const option = createEl('option', { attr: { value: candidate }, text: 'list.md' }) as HTMLOptionElement;
-			listFileSelect.appendChild(option);
-		}
-		if (!current || currentIsDefault) listFileSelect.value = candidate;
+	const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
+	const domainFolder = (domainId: string): string => {
+		if (domainId === 'inbox') return root;
+		return root ? `${root}/${domainId}` : domainId;
 	};
-	domainSelect.addEventListener('change', syncDefaultListFile);
-	syncDefaultListFile();
+
+	/** Файл-список принадлежит домену, если лежит в его папке; файлы в корне — inbox. */
+	const listBelongsToDomain = (path: string, domainId: string): boolean => {
+		const relative = root ? (path.startsWith(`${root}/`) ? path.slice(root.length + 1) : '') : path;
+		if (!relative) return false;
+		const segments = relative.split('/');
+		if (segments.length === 1) return domainId === 'inbox';
+		return segments[0] === domainId;
+	};
+
+	// Пункт всегда попадает в список выбранного домена, поэтому при смене домена
+	// варианты пересобираются — иначе выбранным остаётся список другого домена.
+	const populateListFiles = (): void => {
+		const domainId = domainSelect.value || 'inbox';
+		const folder = domainFolder(domainId);
+		const fallback = `${folder}/list.md`;
+		const owned = [...new Set(listFiles)].filter((path) => listBelongsToDomain(path, domainId));
+		listFileSelect.replaceChildren();
+		for (const path of owned) addListFileOption(path);
+		if (owned.length === 0) addListFileOption(fallback);
+		listFileSelect.value = owned.includes(fallback) ? fallback : (owned[0] ?? fallback);
+	};
+	domainSelect.addEventListener('change', populateListFiles);
+	populateListFiles();
 
 	const listFileAdd = createEl('button', { cls: `${PREFIX}-form-add`, attr: { type: 'button', 'aria-label': t('panel.button.add') }, text: t('panel.button.add') });
 	listFileAdd.addEventListener('click', () => {
 		void (async () => {
-			const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
-			const domainId = domainSelect.value || 'Inbox';
-			const suggested = root ? `${root}/${domainId}/list.md` : `${domainId}/list.md`;
-			const value = await promptText({ title: t('form.field.listFile'), placeholder: suggested });
+			const folder = domainFolder(domainSelect.value || 'inbox');
+			const value = await promptText({ title: t('form.field.listFile'), placeholder: `${folder}/list.md` });
 			if (!value) return;
-			const normalized = value.endsWith('.md') ? value : `${value}.md`;
-			if (!Array.from(listFileSelect.options).some((o) => o.value === normalized)) {
-				const option = createEl('option', { attr: { value: normalized }, text: normalized.split('/').pop() ?? normalized }) as HTMLOptionElement;
-				listFileSelect.appendChild(option);
-			}
+			const normalized = resolveListFilePath(value, folder);
+			addListFileOption(normalized);
 			listFileSelect.value = normalized;
 		})();
 	});
@@ -664,18 +674,26 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 			if (format === 'note') {
 				await writeNote(app, data, settings, invalidateFile, refresh);
 			} else {
-				// Ensure selected/default list file exists (create domain folder + _domain.md + list.md as needed).
+				// Файл-список создаётся вместе с папкой своего домена; папка берётся
+				// из выбранного домена, а путь списка всегда лежит внутри неё.
+				// inbox не имеет своей папки: список и `_domain.md` — прямо в корне.
 				const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
-				const domain = (data.domain && data.domain !== 'inbox') ? data.domain : 'Inbox';
-				const folder = root ? `${root}/${domain}` : domain;
-				const listPath = data.listFile || (root ? `${root}/${domain}/list.md` : `${domain}/list.md`);
-				const existingFolder = app.vault.getAbstractFileByPath(folder);
-				if (!existingFolder) {
-					await app.vault.createFolder(folder).catch(() => {});
+				const domainId = data.domain || 'inbox';
+				const domainDir = domainId === 'inbox' ? root : domainFolder(domainId);
+				const listPath = data.listFile ?? (domainDir ? `${domainDir}/list.md` : 'list.md');
+				const segments = listPath.split('/').slice(0, -1).filter(Boolean);
+				let current = '';
+				for (const segment of segments) {
+					current = current ? `${current}/${segment}` : segment;
+					if (!app.vault.getAbstractFileByPath(current)) {
+						await app.vault.createFolder(current).catch(() => {});
+					}
 				}
-				const domainFile = `${folder}/_domain.md`;
-				if (!app.vault.getAbstractFileByPath(domainFile)) {
-					await app.vault.create(domainFile, `---\ntype: domain\nlabel: ${domain}\nweight: 0\nsubdomains: []\n---\n`).catch(() => {});
+				if (domainId !== 'inbox') {
+					const domainFile = `${domainDir}/_domain.md`;
+					if (!app.vault.getAbstractFileByPath(domainFile)) {
+						await app.vault.create(domainFile, `---\ntype: domain\nlabel: ${domainId}\nweight: 0\nsubdomains: []\n---\n`).catch(() => {});
+					}
 				}
 				const existingList = app.vault.getAbstractFileByPath(listPath);
 				if (!existingList) {
