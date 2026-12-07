@@ -82,4 +82,6 @@ export interface Task {
 	description?: string;
 	subtasks: { total: number; done: number };
 	order: number;
+	/** Invalid/missing list params detected during parse (UI warning only). */
+	_invalidParams?: string[];
 }

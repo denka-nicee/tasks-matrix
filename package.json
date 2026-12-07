@@ -1,6 +1,6 @@
 {
   "name": "task-matrix-eisenhower",
-  "version": "0.1.2",
+  "version": "1.0.1",
   "description": "Eisenhower matrix and auto-sorted task lists for Obsidian.",
   "main": "main.js",
   "type": "module",

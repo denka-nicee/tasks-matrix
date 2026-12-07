@@ -159,8 +159,8 @@ describe('plugin — подключение (§6.5, FR-22)', () => {
 
 		await plugin.onload();
 
-		expect(vaultOn).toHaveBeenCalledWith('change', expect.any(Function));
-		expect(cacheOn).toHaveBeenCalledWith('change', expect.any(Function));
+		expect(vaultOn).toHaveBeenCalledWith('modify', expect.any(Function));
+		expect(cacheOn).toHaveBeenCalledWith('changed', expect.any(Function));
 	});
 
 	it('onunload отписывается от событий и открепляет листы вида', async () => {
@@ -173,8 +173,8 @@ describe('plugin — подключение (§6.5, FR-22)', () => {
 
 		plugin.onunload();
 
-		expect(vaultOff).toHaveBeenCalledWith('change', expect.any(Function));
-		expect(cacheOff).toHaveBeenCalledWith('change', expect.any(Function));
+		expect(vaultOff).toHaveBeenCalledWith('modify', expect.any(Function));
+		expect(cacheOff).toHaveBeenCalledWith('changed', expect.any(Function));
 		expect(detach).toHaveBeenCalledWith('task-matrix-view');
 	});
 

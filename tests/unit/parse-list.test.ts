@@ -74,16 +74,29 @@ describe('parseList — параметры en/ru (§6.4)', () => {
 		].join('\n');
 		const item = parseList(body, resolveLink)[0]!;
 
-		expect(item.priority).toBe('низкий');
-		expect(item.due).toBe('2026-12-21');
-		expect(item.effort).toBe('30m');
-		expect(item.energy).toBe('low');
-		expect(item.subdomain).toBe('specialty');
-		expect(item.manualQuadrant).toBe('q3');
-		expect(item.completed).toBe('2026-12-02');
-		expect(item.boost).toBe(-1);
-		expect(item.description).toBe('ru text');
-		expect(item.itemId).toBe('tm-00000002');
+		// Первый ключ勝; повторяющиеся ключи игнорируются и попадают в invalidParams.
+		expect(item.priority).toBe('high');
+		expect(item.due).toBe('2026-12-20');
+		expect(item.effort).toBe('1h');
+		expect(item.energy).toBe('high');
+		expect(item.subdomain).toBe('bpms');
+		expect(item.manualQuadrant).toBe('q2');
+		expect(item.completed).toBe('2026-12-01');
+		expect(item.boost).toBe(2.5);
+		expect(item.description).toBe('en text');
+		expect(item.itemId).toBe('tm-00000001');
+		expect(item.invalidParams).toContain('duplicate:priority');
+		expect(item.invalidParams).toContain('duplicate:due');
+		expect(item.invalidParams).toContain('duplicate:effort');
+		expect(item.invalidParams).toContain('duplicate:energy');
+		expect(item.invalidParams).toContain('duplicate:subdomain');
+		expect(item.invalidParams).toContain('duplicate:quadrant');
+		expect(item.invalidParams).toContain('duplicate:completed');
+		expect(item.invalidParams).toContain('duplicate:boost');
+		expect(item.invalidParams).toContain('duplicate:description');
+		expect(item.invalidParams).toContain('duplicate:id');
+		// зарезервированный ключ не попадает в модель
+		expect(item).not.toHaveProperty('dependsOn');
 		// зарезервированный ключ не попадает в модель
 		expect(item).not.toHaveProperty('dependsOn');
 	});

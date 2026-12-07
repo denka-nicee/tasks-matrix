@@ -75,6 +75,9 @@ export interface ListItemChanges {
 export interface WriteListOptions {
 	invalidateFile?: (path: string) => void;
 	refresh?: () => void;
+	// Перезаписать файл даже без явных изменений — используется для автоочистки
+	// дубликатов параметров при чтении/рендеринге дашборда.
+	force?: boolean;
 }
 
 interface ParamRef {
@@ -149,7 +152,7 @@ export async function writeListItem(
 	changes: ListItemChanges,
 	options: WriteListOptions = {},
 ): Promise<void> {
-	const { invalidateFile, refresh } = options;
+	const { invalidateFile, refresh, force } = options;
 
 	// Конфликт: файла нет в хранилище — без записи (§7.9, NFR-3).
 	const target = app.vault.getAbstractFileByPath(file.path);
@@ -208,6 +211,26 @@ export async function writeListItem(
 	const insertLines: string[] = [];
 
 	const indentNew = firstParam !== undefined ? firstParam.indent : itemIndent + 2;
+
+	// Убираем дубликаты ключей параметров: оставляем только первое вхождение,
+	// остальные (и их многострочные продолжения) помечаем на удаление.
+	const seenKeys = new Set<ListParam>();
+	for (const ref of existing) {
+		if (seenKeys.has(ref.key)) {
+			deletions.add(ref.index);
+			let j = ref.index + 1;
+			while (j < blockEnd) {
+				const line = lines[j];
+				if (line === undefined) break;
+				const indent = indentOf(line);
+				if (indent <= ref.indent || line.trim() === '') break;
+				deletions.add(j);
+				j++;
+			}
+		} else {
+			seenKeys.add(ref.key);
+		}
+	}
 
 	// Символ чекбокса по статусу.
 	if (changes.status !== undefined) {
@@ -270,7 +293,7 @@ export async function writeListItem(
 	}
 	if (completedValue !== undefined) applyParam('completed', completedValue);
 
-	// id при первой записи (§6.4, FR-23).
+	// id must exist (FR-23).
 	if (itemId === undefined) {
 		insertLines.push(`${indentStr(indentNew)}- ${alias('id')}: ${generateId()}`);
 	}
@@ -281,7 +304,7 @@ export async function writeListItem(
 
 	const hasModification =
 		Object.keys(replacements).length > 0 || deletions.size > 0 || insertLines.length > 0;
-	if (!hasModification) return;
+	if (!hasModification && !force) return;
 
 	const result: string[] = [];
 	for (let i = 0; i < lines.length; i++) {

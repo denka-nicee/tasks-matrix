@@ -99,7 +99,15 @@ export async function makeTask(
 
 	// type: task на месте, тело не меняется. Домен — по пути файла (§7.2),
 	// в frontmatter не пишется (`writeNote` пропускает ключ `domain`).
+		// Make the file a task note and ensure core properties exist (so the user can pick values, not type from memory).
+	const existingKeys = new Set(Object.keys(frontmatter));
 	const changes: TaskFields = { type: 'task' };
+	if (!existingKeys.has('status')) changes.status = 'todo';
+	if (!existingKeys.has('priority')) changes.priority = '';
+	if (!existingKeys.has('due')) changes.due = '';
+	if (!existingKeys.has('effort')) changes.effort = '';
+	if (!existingKeys.has('energy')) changes.energy = '';
+	if (!existingKeys.has('subdomain')) changes.subdomain = '';
 	await writeNote(app, file, changes, {
 		invalidateFile,
 		refresh,

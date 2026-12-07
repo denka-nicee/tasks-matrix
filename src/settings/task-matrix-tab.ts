@@ -29,7 +29,7 @@ import type {
 	TaskMatrixSettings,
 } from '../model/types.js';
 import { t } from '../i18n/index.js';
-import { createEl } from '../view/render.js';
+import { createDiv, createEl } from '../view/render.js';
 import {
 	persistSettings,
 	readSettingValue,
@@ -92,8 +92,8 @@ function openDictionaryEntryModal(
 	kind: DictionaryKind,
 	onSubmit: (entry: DictionaryEntry) => void,
 ): void {
-	const overlay = createEl('div', { cls: `${PREFIX}-modal-overlay` });
-	const modal = createEl('div', {
+	const overlay = createDiv({ cls: `${PREFIX}-modal-overlay` });
+	const modal = createDiv({
 		cls: `${PREFIX}-modal`,
 		attr: { role: 'dialog', 'aria-modal': 'true' },
 	});
@@ -102,7 +102,7 @@ function openDictionaryEntryModal(
 	);
 
 	const field = (label: string, type: string): HTMLInputElement => {
-		const wrap = createEl('div', { cls: `${PREFIX}-modal-field` });
+		const wrap = createDiv({ cls: `${PREFIX}-modal-field` });
 		wrap.appendChild(createEl('label', { cls: `${PREFIX}-modal-label`, text: label }));
 		const input = createEl('input', {
 			cls: `${PREFIX}-modal-input`,
@@ -117,13 +117,13 @@ function openDictionaryEntryModal(
 	const valueInput = field(numericLabel(kind), 'number');
 	const labelInput = field('label', 'text');
 
-	const error = createEl('div', {
+	const error = createDiv({
 		cls: `${PREFIX}-modal-error`,
 		attr: { role: 'alert' },
 	});
 	modal.appendChild(error);
 
-	const buttons = createEl('div', { cls: `${PREFIX}-modal-buttons` });
+	const buttons = createDiv({ cls: `${PREFIX}-modal-buttons` });
 	const cancelButton = createEl('button', {
 		cls: `${PREFIX}-modal-cancel`,
 		attr: { type: 'button' },

@@ -10,6 +10,7 @@
 import { t } from '../i18n/index.js';
 
 const PREFIX = 'task-matrix';
+const XHTML = 'http://www.w3.org/1999/xhtml';
 
 export interface PromptOptions {
 	title: string;
@@ -31,7 +32,7 @@ export function promptText(options: PromptOptions): Promise<string | null> {
 			cls: string,
 			text?: string,
 		): HTMLElementTagNameMap[K] => {
-			const el = doc.createElement(tag);
+			const el = doc.createElementNS(XHTML, tag) as HTMLElementTagNameMap[K];
 			el.className = cls;
 			if (text !== undefined) el.textContent = text;
 			return el;

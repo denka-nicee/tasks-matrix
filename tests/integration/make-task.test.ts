@@ -169,6 +169,7 @@ describe('makeTask — «Сделать задачей» (§7.10, FR-18)', () =>
 		expect(lastWrittenFile?.path).toBe('Outside/Note.md');
 		expect(writtenFrontmatter('Outside/Note.md')).toEqual({
 			priority: 'low',
+			status: 'todo',
 			type: 'task',
 		});
 		expect(invalidateFile).toHaveBeenCalledTimes(1);
@@ -188,6 +189,7 @@ describe('makeTask — «Сделать задачей» (§7.10, FR-18)', () =>
 		expect(writtenFrontmatter('Tasks/Work/Note.md')).toEqual({
 			type: 'task',
 			priority: 'high',
+			status: 'todo',
 		});
 		expect(renameFile).not.toHaveBeenCalled();
 		expect(invalidateFile).toHaveBeenCalledWith('Tasks/Work/Note.md');
@@ -215,6 +217,6 @@ describe('makeTask — «Сделать задачей» (§7.10, FR-18)', () =>
 			'Tasks/Work/Note.md',
 		);
 		expect(processFrontMatter).toHaveBeenCalledTimes(1);
-		expect(writtenFrontmatter('Tasks/Note.md')).toEqual({ type: 'task' });
+		expect(writtenFrontmatter('Tasks/Note.md')).toEqual({ type: 'task', status: 'todo' });
 	});
 });

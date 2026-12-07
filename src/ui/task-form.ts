@@ -4,8 +4,8 @@
  * Поля: название, формат, домен, поддомен, файл-список, приоритет, срок,
  * трудозатраты, энергия, ссылка, описание. Селекты приоритета/трудозатрат/
  * энергии строятся из словарей настроек; «+» рядом с селектом добавляет
- * значение/домен/поддомен на месте. Если файлов-списков нет, формат «список»
- * недоступен.
+ * значение/домен/поддомен на месте. В формате «список» доступны только файлы
+ * выбранного домена; при их отсутствии создаётся `<root>/<domain>/list.md`.
  *
  * Заметка: путь `<root>/<domain>/<subdomain?>/<title>.md`, санитизация имени
  * (`\/:*?"<>|` → `-`), уникальность — суффикс ` (2)`.
@@ -20,9 +20,10 @@
 
 import { App, Notice, TFile } from 'obsidian';
 
-import { createEl } from '../view/render.js';
+import { createDiv, createEl } from '../view/render.js';
 import { promptText } from './prompt.js';
 import { openOverlay } from './overlay.js';
+import { generateId } from '../core/ids.js';
 import { t, type I18nKey } from '../i18n/index.js';
 import type {
 	TaskMatrixSettings,
@@ -79,6 +80,17 @@ function sanitizeFilename(name: string): string {
 	return name.replace(INVALID_FILENAME_CHARS, '-').trim();
 }
 
+/**
+ * Путь нового файла-списка: пункт всегда остаётся в папке выбранного домена.
+ * Голое имя дополняется `.md` и папкой домена, полный путь внутри домена — как есть.
+ */
+export function resolveListFilePath(input: string, domainFolder: string): string {
+	const trimmed = input.trim().replace(/^\/+/, '');
+	const withExt = trimmed.endsWith('.md') ? trimmed : `${trimmed}.md`;
+	const prefix = `${domainFolder}/`;
+	return withExt.startsWith(prefix) ? withExt : `${prefix}${withExt}`;
+}
+
 function buildNotePath(data: TaskFormData, settings: TaskMatrixSettings): string {
 	const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
 	const parts: string[] = [];
@@ -119,10 +131,13 @@ function buildListItemBlock(data: TaskFormData): string {
 	const lines: string[] = [];
 	const title = data.link ? `[[${data.link}|${data.title}]]` : data.title;
 	lines.push(`- [ ] ${title}`);
-	if (data.priority) lines.push(`  - Priority: ${data.priority}`);
-	if (data.due) lines.push(`  - Due: ${data.due}`);
-	if (data.effort) lines.push(`  - Effort: ${data.effort}`);
-	if (data.energy) lines.push(`  - Energy: ${data.energy}`);
+	// Все базовые параметры пишутся всегда — даже пустые, чтобы пункт можно было
+	// позже доредактировать и чтобы он участвовал в сортировке/квадрантах.
+	lines.push(`  - Priority: ${data.priority || ''}`);
+	lines.push(`  - Due: ${data.due || ''}`);
+	lines.push(`  - Effort: ${data.effort || ''}`);
+	lines.push(`  - Energy: ${data.energy || ''}`);
+	lines.push(`  - Id: ${generateId()}`);
 	if (data.subdomain) lines.push(`  - Subdomain: ${data.subdomain}`);
 	if (data.description) lines.push(`  - Description: ${data.description}`);
 	return lines.join('\n');
@@ -204,19 +219,18 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		select.value = value;
 	};
 
-	const titleError = createEl('div', {
+	const titleError = createDiv({
 		cls: `${PREFIX}-form-error`,
 		attr: { role: 'alert' },
 	});
 	let format = settings.defaultFormat ?? 'note';
-	const listAvailable = listFiles.length > 0;
 
 	// --- Заголовок ---
 	const header = createEl('h2', { cls: `${PREFIX}-form-title`, text: t('form.title') });
 	form.appendChild(header);
 
 	// --- Название ---
-	const titleField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const titleField = createDiv({ cls: `${PREFIX}-form-field` });
 	const titleLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.title'),
@@ -232,7 +246,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(titleField);
 
 	// --- Формат ---
-	const formatField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const formatField = createDiv({ cls: `${PREFIX}-form-field` });
 	const formatLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.format'),
@@ -252,12 +266,8 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	};
 
 	addFormatOption('note', 'settings.format.note');
-	if (listAvailable) {
-		addFormatOption('list', 'settings.format.list');
-	} else {
-		addFormatOption('list', 'settings.format.list', true);
-	}
-	if (!listAvailable && format === 'list') format = 'note';
+	addFormatOption('list', 'settings.format.list');
+	// list format is always available; file will be created if needed
 	formatSelect.value = format;
 
 	formatSelect.addEventListener('change', () => {
@@ -269,16 +279,10 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	formatField.appendChild(formatSelect);
 	form.appendChild(formatField);
 
-	if (!listAvailable) {
-		const hint = createEl('p', {
-			cls: `${PREFIX}-form-hint`,
-			text: t('form.error.listUnavailable'),
-		});
-		form.appendChild(hint);
-	}
+
 
 	// --- Домен (только заметка) ---
-	const domainField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const domainField = createDiv({ cls: `${PREFIX}-form-field` });
 	const domainLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.domain'),
@@ -325,7 +329,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(domainField);
 
 	// --- Поддомен (только заметка) ---
-	const subdomainField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const subdomainField = createDiv({ cls: `${PREFIX}-form-field` });
 	const subdomainLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.subdomain'),
@@ -382,7 +386,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(subdomainField);
 
 	// --- Файл списка (только список) ---
-	const listFileField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const listFileField = createDiv({ cls: `${PREFIX}-form-field` });
 	const listFileLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.listFile'),
@@ -393,21 +397,60 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		attr: { id: `${PREFIX}-form-listfile` },
 	}) as HTMLSelectElement;
 
-	for (const listFile of listFiles) {
-		const option = createEl('option', {
-			attr: { value: listFile },
-			text: listFile.split('/').pop() ?? listFile,
-		}) as HTMLOptionElement;
+	const addListFileOption = (value: string): void => {
+		if (Array.from(listFileSelect.options).some((o) => o.value === value)) return;
+		const option = createEl('option', { attr: { value }, text: value.split('/').pop() ?? value }) as HTMLOptionElement;
 		listFileSelect.appendChild(option);
-	}
-	if (listFiles.length > 0) listFileSelect.value = listFiles[0] ?? '';
+	};
 
+	const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
+	const domainFolder = (domainId: string): string => {
+		if (domainId === 'inbox') return root;
+		return root ? `${root}/${domainId}` : domainId;
+	};
+
+	/** Файл-список принадлежит домену, если лежит в его папке; файлы в корне — inbox. */
+	const listBelongsToDomain = (path: string, domainId: string): boolean => {
+		const relative = root ? (path.startsWith(`${root}/`) ? path.slice(root.length + 1) : '') : path;
+		if (!relative) return false;
+		const segments = relative.split('/');
+		if (segments.length === 1) return domainId === 'inbox';
+		return segments[0] === domainId;
+	};
+
+	// Пункт всегда попадает в список выбранного домена, поэтому при смене домена
+	// варианты пересобираются — иначе выбранным остаётся список другого домена.
+	const populateListFiles = (): void => {
+		const domainId = domainSelect.value || 'inbox';
+		const folder = domainFolder(domainId);
+		const fallback = `${folder}/list.md`;
+		const owned = [...new Set(listFiles)].filter((path) => listBelongsToDomain(path, domainId));
+		listFileSelect.replaceChildren();
+		for (const path of owned) addListFileOption(path);
+		if (owned.length === 0) addListFileOption(fallback);
+		listFileSelect.value = owned.includes(fallback) ? fallback : (owned[0] ?? fallback);
+	};
+	domainSelect.addEventListener('change', populateListFiles);
+	populateListFiles();
+
+	const listFileAdd = createEl('button', { cls: `${PREFIX}-form-add`, attr: { type: 'button', 'aria-label': t('panel.button.add') }, text: t('panel.button.add') });
+	listFileAdd.addEventListener('click', () => {
+		void (async () => {
+			const folder = domainFolder(domainSelect.value || 'inbox');
+			const value = await promptText({ title: t('form.field.listFile'), placeholder: `${folder}/list.md` });
+			if (!value) return;
+			const normalized = resolveListFilePath(value, folder);
+			addListFileOption(normalized);
+			listFileSelect.value = normalized;
+		})();
+	});
 	listFileField.appendChild(listFileLabel);
 	listFileField.appendChild(listFileSelect);
+	listFileField.appendChild(listFileAdd);
 	form.appendChild(listFileField);
 
 	// --- Приоритет ---
-	const priorityField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const priorityField = createDiv({ cls: `${PREFIX}-form-field` });
 	const priorityLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.priority'),
@@ -453,7 +496,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(priorityField);
 
 	// --- Срок ---
-	const dueField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const dueField = createDiv({ cls: `${PREFIX}-form-field` });
 	const dueLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.due'),
@@ -468,7 +511,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(dueField);
 
 	// --- Трудозатраты: свободный ввод минут/часов ---
-	const effortField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const effortField = createDiv({ cls: `${PREFIX}-form-field` });
 	const effortLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.effort'),
@@ -487,7 +530,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(effortField);
 
 	// --- Энергия ---
-	const energyField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const energyField = createDiv({ cls: `${PREFIX}-form-field` });
 	const energyLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.energy'),
@@ -532,7 +575,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(energyField);
 
 	// --- Ссылка ---
-	const linkField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const linkField = createDiv({ cls: `${PREFIX}-form-field` });
 	const linkLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.link'),
@@ -547,7 +590,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(linkField);
 
 	// --- Описание ---
-	const descField = createEl('div', { cls: `${PREFIX}-form-field` });
+	const descField = createDiv({ cls: `${PREFIX}-form-field` });
 	const descLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.description'),
@@ -562,7 +605,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	form.appendChild(descField);
 
 	// --- Кнопки ---
-	const buttons = createEl('div', { cls: `${PREFIX}-form-buttons` });
+	const buttons = createDiv({ cls: `${PREFIX}-form-buttons` });
 	const cancelBtn = createEl('button', {
 		cls: `${PREFIX}-form-cancel`,
 		attr: { type: 'button' },
@@ -589,8 +632,9 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 
 	function updateVisibility(): void {
 		const isNote = format === 'note';
-		domainField.classList.toggle('task-matrix-hidden', !isNote);
-		subdomainField.classList.toggle('task-matrix-hidden', !isNote);
+		// Show domain/subdomain for both modes (note path uses them; list mode uses them to place default list file).
+		domainField.classList.toggle('task-matrix-hidden', false);
+		subdomainField.classList.toggle('task-matrix-hidden', false);
 		listFileField.classList.toggle('task-matrix-hidden', isNote);
 	}
 
@@ -630,6 +674,32 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 			if (format === 'note') {
 				await writeNote(app, data, settings, invalidateFile, refresh);
 			} else {
+				// Файл-список создаётся вместе с папкой своего домена; папка берётся
+				// из выбранного домена, а путь списка всегда лежит внутри неё.
+				// inbox не имеет своей папки: список и `_domain.md` — прямо в корне.
+				const root = settings.tasksRoot.replace(/^\/+|\/+$/g, '');
+				const domainId = data.domain || 'inbox';
+				const domainDir = domainId === 'inbox' ? root : domainFolder(domainId);
+				const listPath = data.listFile ?? (domainDir ? `${domainDir}/list.md` : 'list.md');
+				const segments = listPath.split('/').slice(0, -1).filter(Boolean);
+				let current = '';
+				for (const segment of segments) {
+					current = current ? `${current}/${segment}` : segment;
+					if (!app.vault.getAbstractFileByPath(current)) {
+						await app.vault.createFolder(current).catch(() => {});
+					}
+				}
+				if (domainId !== 'inbox') {
+					const domainFile = `${domainDir}/_domain.md`;
+					if (!app.vault.getAbstractFileByPath(domainFile)) {
+						await app.vault.create(domainFile, `---\ntype: domain\nlabel: ${domainId}\nweight: 0\nsubdomains: []\n---\n`).catch(() => {});
+					}
+				}
+				const existingList = app.vault.getAbstractFileByPath(listPath);
+				if (!existingList) {
+					await app.vault.create(listPath, `---\ntype: list\n---\n`).catch(() => {});
+				}
+				data.listFile = listPath;
 				await writeListItem(app, data, invalidateFile, refresh);
 			}
 		} catch {
@@ -699,7 +769,7 @@ async function writeListItem(
  * (тесты), форма рендерится напрямую в `document.body`.
  */
 export function openTaskForm(options: TaskFormOptions): void {
-	const container = document.createElement('div');
+	const container = createDiv();
 	let overlay: ReturnType<typeof openOverlay> | undefined;
 	const controller = renderTaskForm(container, {
 		...options,

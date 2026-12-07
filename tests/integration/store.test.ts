@@ -251,7 +251,7 @@ describe('store — buildTasks (§7.2, §7.3, §7.5, §7.7)', () => {
 			name: string,
 			callback: (...args: unknown[]) => unknown,
 		): EventRef {
-			if (name === 'change') changeHandlers.push(callback as () => void);
+			if (name === 'modify') changeHandlers.push(callback as () => void);
 			return {} as unknown as EventRef;
 		}) as unknown as App['vault']['on'];
 

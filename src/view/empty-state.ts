@@ -7,7 +7,7 @@
  * Собирается через `createEl` без `innerHTML`; классы `task-matrix-*`.
  */
 
-import { createEl } from './render.js';
+import { createDiv, createEl } from './render.js';
 import { t } from '../i18n/index.js';
 
 const PREFIX = 'task-matrix';
@@ -21,7 +21,7 @@ export function renderEmptyState(
 	container: HTMLElement,
 	options: EmptyStateOptions,
 ): HTMLElement {
-	const empty = createEl('div', { cls: `${PREFIX}-empty` });
+	const empty = createDiv({ cls: `${PREFIX}-empty` });
 	empty.appendChild(createEl('h3', { cls: `${PREFIX}-empty-title`, text: t('view.empty.title') }));
 
 	if (!options.hasRoot) {

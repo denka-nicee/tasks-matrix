@@ -53,22 +53,67 @@ export interface ScoreResult {
 }
 
 /** Oчки приоритета по словарю настроек; неизвестный/отсутствует → 0. */
+/** Resolve a priority value to a configured id (case-insensitive, supports common ru/en aliases). */
+export function resolvePriorityId(
+	priority: string | null | undefined,
+	priorities: readonly PriorityDef[],
+): string | undefined {
+	if (!priority) return undefined;
+	const raw = priority.trim();
+	if (!raw) return undefined;
+	const lower = raw.toLowerCase();
+	const direct = priorities.find((def) => def.id.toLowerCase() === lower);
+	if (direct) return direct.id;
+	const alias: Record<string, string> = {
+		'high': 'high', '\u0432\u044b\u0441\u043e\u043a\u0438\u0439': 'high', '\u0432\u044b\u0441\u043e\u043a\u0430\u044f': 'high', '\u0432\u044b\u0441\u043e\u043a\u043e\u0435': 'high',
+		'medium': 'medium', '\u0441\u0440\u0435\u0434\u043d\u0438\u0439': 'medium', '\u0441\u0440\u0435\u0434\u043d\u044f\u044f': 'medium', '\u0441\u0440\u0435\u0434\u043d\u0435\u0435': 'medium',
+		'low': 'low', '\u043d\u0438\u0437\u043a\u0438\u0439': 'low', '\u043d\u0438\u0437\u043a\u0430\u044f': 'low', '\u043d\u0438\u0437\u043a\u043e\u0435': 'low',
+	};
+	const mapped = alias[lower];
+	if (mapped && priorities.some((def) => def.id === mapped)) return mapped;
+	return undefined;
+}
+
+/** Points by configured priority; unknown/missing -> 0. */
 export function priorityScore(
 	priority: string | null | undefined,
 	priorities: readonly PriorityDef[],
 ): number {
-	if (!priority) return 0;
-	const found = priorities.find((def) => def.id === priority);
+	const id = resolvePriorityId(priority, priorities);
+	if (!id) return 0;
+	const found = priorities.find((def) => def.id === id);
 	return found ? found.score : 0;
 }
 
-/** Значение энергии 0..1 по id из словаря настроек; отсутствует → `undefined`. */
+/** Resolve an energy value to a configured id (case-insensitive, supports common ru/en aliases). */
+export function resolveEnergyId(
+	energy: string | null | undefined,
+	energies: readonly EnergyDef[],
+): string | undefined {
+	if (!energy) return undefined;
+	const raw = energy.trim();
+	if (!raw) return undefined;
+	const lower = raw.toLowerCase();
+	const direct = energies.find((def) => def.id.toLowerCase() === lower);
+	if (direct) return direct.id;
+	const alias: Record<string, string> = {
+		'high': 'high', '\u0432\u044b\u0441\u043e\u043a\u0430\u044f': 'high', '\u0432\u044b\u0441\u043e\u043a\u0438\u0439': 'high', '\u0432\u044b\u0441\u043e\u043a\u043e\u0435': 'high',
+		'medium': 'medium', '\u0441\u0440\u0435\u0434\u043d\u044f\u044f': 'medium', '\u0441\u0440\u0435\u0434\u043d\u0438\u0439': 'medium', '\u0441\u0440\u0435\u0434\u043d\u0435\u0435': 'medium',
+		'low': 'low', '\u043d\u0438\u0437\u043a\u0430\u044f': 'low', '\u043d\u0438\u0437\u043a\u0438\u0439': 'low', '\u043d\u0438\u0437\u043a\u043e\u0435': 'low',
+	};
+	const mapped = alias[lower];
+	if (mapped && energies.some((def) => def.id === mapped)) return mapped;
+	return undefined;
+}
+
+/** Energy value 0..1 by configured id; missing/unknown -> undefined. */
 export function energyValueOf(
 	energy: string | null | undefined,
 	energies: readonly EnergyDef[],
 ): number | undefined {
-	if (!energy) return undefined;
-	const found = energies.find((def) => def.id === energy);
+	const id = resolveEnergyId(energy, energies);
+	if (!id) return undefined;
+	const found = energies.find((def) => def.id === id);
 	return found ? found.value : undefined;
 }
 

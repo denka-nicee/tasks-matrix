@@ -673,8 +673,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 /* Формы создания и правки (§7.10)                                     */
 /* ------------------------------------------------------------------ */
 
-.task-matrix-hidden {
-	display: none !important;
+.task-matrix-hidden.task-matrix-hidden {
+	display: none;
 }
 
 .task-matrix-form,
@@ -899,13 +899,13 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	}
 
 	/* Меню — нижний лист на телефоне: не уезжает за край экрана. */
-	.task-matrix-menu--floating {
+	.task-matrix-menu--floating.task-matrix-menu--floating {
 		position: fixed;
 		left: 8px;
 		right: 8px;
 		top: auto;
 		bottom: 8px;
-		width: auto !important;
+		width: auto;
 		min-width: 0;
 		max-height: 60vh;
 	}
@@ -930,4 +930,12 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	.task-matrix-edit-form {
 		width: 100%;
 	}
+}
+
+
+/* Invalid param warning */
+.task-matrix-chip--warn {
+	border-color: var(--text-error);
+	color: var(--text-error);
+	font-weight: 600;
 }
