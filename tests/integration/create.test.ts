@@ -1,7 +1,7 @@
 import { describe, expect, it, beforeEach, afterEach, vi, type Mock } from 'vitest';
 import { App, Notice, TFile, type TAbstractFile } from 'obsidian';
 import * as obsidian from 'obsidian';
-import { renderTaskForm, type TaskFormData } from '../../src/ui/task-form.js';
+import { renderTaskForm, resolveListFilePath, type TaskFormData } from '../../src/ui/task-form.js';
 import type { TaskMatrixSettings, DomainDef } from '../../src/model/types.js';
 
 vi.mock('../../src/core/ids.js', () => ({
@@ -398,6 +398,7 @@ describe('create form — создание пункта списка (§7.10, FR
 		});
 		readBody = '- [ ] First item\n  - Priority: high\n- [ ] Second item\n';
 
+		setSelect(container, '.task-matrix-form-domain-select', 'Work');
 		setSelect(container, '.task-matrix-form-format-select', 'list');
 		setSelect(container, '.task-matrix-form-listfile-select', 'Tasks/Work/Plan.md');
 		setInput(container, '.task-matrix-form-title-input', 'New item');
@@ -422,6 +423,7 @@ describe('create form — создание пункта списка (§7.10, FR
 		});
 		readBody = '---\ntype: list\n---\n';
 
+		setSelect(container, '.task-matrix-form-domain-select', 'Work');
 		setSelect(container, '.task-matrix-form-format-select', 'list');
 		setSelect(container, '.task-matrix-form-listfile-select', 'Tasks/Work/Plan.md');
 		setInput(container, '.task-matrix-form-title-input', 'Only item');
@@ -439,6 +441,7 @@ describe('create form — создание пункта списка (§7.10, FR
 		});
 		readBody = '- [ ] First item\n\n- [ ] Second item\n';
 
+		setSelect(container, '.task-matrix-form-domain-select', 'Work');
 		setSelect(container, '.task-matrix-form-format-select', 'list');
 		setSelect(container, '.task-matrix-form-listfile-select', 'Tasks/Work/Plan.md');
 		setInput(container, '.task-matrix-form-title-input', 'Third item');
@@ -458,6 +461,7 @@ describe('create form — создание пункта списка (§7.10, FR
 		});
 		readBody = '- [ ] First item\r\n  - Priority: high\r\n- [ ] Second item\r\n';
 
+		setSelect(container, '.task-matrix-form-domain-select', 'Work');
 		setSelect(container, '.task-matrix-form-format-select', 'list');
 		setSelect(container, '.task-matrix-form-listfile-select', 'Tasks/Work/Plan.md');
 		setInput(container, '.task-matrix-form-title-input', 'New item');
@@ -477,6 +481,7 @@ describe('create form — создание пункта списка (§7.10, FR
 		});
 		readBody = '';
 
+		setSelect(container, '.task-matrix-form-domain-select', 'Work');
 		setSelect(container, '.task-matrix-form-format-select', 'list');
 		setSelect(container, '.task-matrix-form-listfile-select', 'Tasks/Work/Plan.md');
 		setInput(container, '.task-matrix-form-title-input', 'Plain item');
@@ -499,5 +504,63 @@ describe('create form — формат списка доступен всегд�
 
 		// по умолчанию выбран «заметка»
 		expect(formatSelect.value).toBe('note');
+	});
+});
+
+describe('create form — файл-список следует за выбранным доменом', () => {
+	it('при смене домена предлагает и выбирает список этого домена', () => {
+		const app = createHarness([], ['Tasks/Other/Plan.md']);
+		const { container } = renderForm(app, { listFiles: ['Tasks/Other/Plan.md'] });
+
+		setSelect(container, '.task-matrix-form-domain-select', 'Work');
+
+		const listSelect = container.querySelector('.task-matrix-form-listfile-select') as HTMLSelectElement;
+		expect(listSelect.value).toBe('Tasks/Work/list.md');
+		expect(Array.from(listSelect.options).map((o) => o.value)).toEqual(['Tasks/Work/list.md']);
+	});
+
+	it('пункт записывается в список выбранного домена, а не в список другого', async () => {
+		const app = createHarness([], ['Tasks/Other/Plan.md', 'Tasks/Work/list.md']);
+		const { container, submitForm } = renderForm(app, {
+			listFiles: ['Tasks/Other/Plan.md', 'Tasks/Work/list.md'],
+		});
+		readBody = '- [ ] Existing\n';
+
+		setSelect(container, '.task-matrix-form-domain-select', 'Work');
+		setSelect(container, '.task-matrix-form-format-select', 'list');
+		setInput(container, '.task-matrix-form-title-input', 'Тест');
+
+		await submitForm();
+
+		expect(modifiedPath).toBe('Tasks/Work/list.md');
+		expect(app.vault.getAbstractFileByPath('Tasks/Other/_domain.md')).toBeNull();
+	});
+
+	it('новый файл-список создаётся в папке выбранного домена', async () => {
+		const app = createHarness([], ['Tasks/Other/Plan.md']);
+		const { container, submitForm } = renderForm(app, { listFiles: ['Tasks/Other/Plan.md'] });
+
+		setSelect(container, '.task-matrix-form-domain-select', 'Work');
+		setSelect(container, '.task-matrix-form-format-select', 'list');
+		setInput(container, '.task-matrix-form-title-input', 'Тест');
+
+		await submitForm();
+
+		expect(createdPath).toBe('Tasks/Work/list.md');
+		expect(app.vault.getAbstractFileByPath('Tasks/Other')).toBeNull();
+	});
+});
+
+describe('resolveListFilePath — путь нового списка всегда внутри домена', () => {
+	it('голое имя получает папку домена и расширение .md', () => {
+		expect(resolveListFilePath('Планы', 'Tasks/Work')).toBe('Tasks/Work/Планы.md');
+	});
+
+	it('путь внутри домена сохраняется как есть', () => {
+		expect(resolveListFilePath('Tasks/Work/projects/Планы', 'Tasks/Work')).toBe('Tasks/Work/projects/Планы.md');
+	});
+
+	it('относительный путь уходит в папку домена', () => {
+		expect(resolveListFilePath('projects/Планы.md', 'Tasks/Work')).toBe('Tasks/Work/projects/Планы.md');
 	});
 });
