@@ -219,9 +219,10 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		select.value = value;
 	};
 
+	const titleErrorId = `${PREFIX}-form-title-error`;
 	const titleError = createDiv({
 		cls: `${PREFIX}-form-error`,
-		attr: { role: 'alert' },
+		attr: { role: 'alert', id: titleErrorId },
 	});
 	let format = settings.defaultFormat ?? 'note';
 
@@ -238,21 +239,36 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	});
 	const titleInput = createEl('input', {
 		cls: `${PREFIX}-form-title-input`,
-		attr: { id: `${PREFIX}-form-title`, type: 'text' },
+		attr: { id: `${PREFIX}-form-title`, type: 'text', 'aria-describedby': titleErrorId },
 	}) as HTMLInputElement;
 	titleField.appendChild(titleLabel);
 	titleField.appendChild(titleInput);
 	titleField.appendChild(titleError);
 	form.appendChild(titleField);
 
+	// Ошибка — только inline у поля (P2-8); снимается при исправлении значения.
+	const showTitleError = (): void => {
+		titleError.textContent = t('form.error.emptyTitle');
+		titleInput.setAttribute('aria-invalid', 'true');
+	};
+	const clearTitleError = (): void => {
+		titleError.textContent = '';
+		titleInput.removeAttribute('aria-invalid');
+	};
+	titleInput.addEventListener('input', () => {
+		if (titleInput.value.trim()) clearTitleError();
+	});
+
 	// --- Формат ---
 	const formatField = createDiv({ cls: `${PREFIX}-form-field` });
 	const formatLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('form.field.format'),
+		attr: { for: `${PREFIX}-form-format` },
 	});
 	const formatSelect = createEl('select', {
 		cls: `${PREFIX}-form-format-select`,
+		attr: { id: `${PREFIX}-form-format` },
 	}) as HTMLSelectElement;
 
 	const addFormatOption = (value: string, labelKey: I18nKey, disabled = false): void => {
@@ -294,7 +310,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	}) as HTMLSelectElement;
 	const domainAdd = createEl('button', {
 		cls: `${PREFIX}-form-add`,
-		attr: { type: 'button', 'aria-label': t('panel.button.add') },
+		attr: { type: 'button', 'aria-label': t('form.button.addDomain') },
 		text: t('panel.button.add'),
 	});
 
@@ -343,7 +359,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	subdomainSelect.appendChild(noneOption);
 	const subdomainAdd = createEl('button', {
 		cls: `${PREFIX}-form-add`,
-		attr: { type: 'button', 'aria-label': t('panel.button.add') },
+		attr: { type: 'button', 'aria-label': t('form.button.addSubdomain') },
 		text: t('panel.button.add'),
 	});
 
@@ -433,7 +449,7 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	domainSelect.addEventListener('change', populateListFiles);
 	populateListFiles();
 
-	const listFileAdd = createEl('button', { cls: `${PREFIX}-form-add`, attr: { type: 'button', 'aria-label': t('panel.button.add') }, text: t('panel.button.add') });
+	const listFileAdd = createEl('button', { cls: `${PREFIX}-form-add`, attr: { type: 'button', 'aria-label': t('form.button.addListFile') }, text: t('panel.button.add') });
 	listFileAdd.addEventListener('click', () => {
 		void (async () => {
 			const folder = domainFolder(domainSelect.value || 'inbox');
@@ -454,15 +470,17 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	const priorityLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.priority'),
+		attr: { for: `${PREFIX}-form-priority` },
 	});
 	const prioritySelect = createEl('select', {
 		cls: `${PREFIX}-form-priority-select`,
+		attr: { id: `${PREFIX}-form-priority` },
 	}) as HTMLSelectElement;
 	const priorityNone = createEl('option', { attr: { value: '' }, text: '—' }) as HTMLOptionElement;
 	prioritySelect.appendChild(priorityNone);
 	const priorityAdd = createEl('button', {
 		cls: `${PREFIX}-form-add`,
-		attr: { type: 'button', 'aria-label': t('panel.button.add') },
+		attr: { type: 'button', 'aria-label': t('form.button.addPriority') },
 		text: t('panel.button.add'),
 	});
 
@@ -534,15 +552,17 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	const energyLabel = createEl('label', {
 		cls: `${PREFIX}-form-field-label`,
 		text: t('card.meta.energy'),
+		attr: { for: `${PREFIX}-form-energy` },
 	});
 	const energySelect = createEl('select', {
 		cls: `${PREFIX}-form-energy-select`,
+		attr: { id: `${PREFIX}-form-energy` },
 	}) as HTMLSelectElement;
 	const energyNone = createEl('option', { attr: { value: '' }, text: '—' }) as HTMLOptionElement;
 	energySelect.appendChild(energyNone);
 	const energyAdd = createEl('button', {
 		cls: `${PREFIX}-form-add`,
-		attr: { type: 'button', 'aria-label': t('panel.button.add') },
+		attr: { type: 'button', 'aria-label': t('form.button.addEnergy') },
 		text: t('panel.button.add'),
 	});
 
@@ -649,12 +669,11 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 
 		const title = titleInput.value.trim();
 		if (!title) {
-			titleError.textContent = t('form.error.emptyTitle');
+			showTitleError();
 			titleInput.focus();
-			new Notice(t('form.error.emptyTitle'));
 			return;
 		}
-		titleError.textContent = '';
+		clearTitleError();
 
 		const data: TaskFormData = {
 			title,

@@ -167,10 +167,12 @@ function renderDomainBlock(
 	const block = createDiv({ cls: `${PREFIX}-domain-block`, attr: { 'data-domain': domainId } });
 	const title = createEl('h3', { cls: `${PREFIX}-domain-title`, text: domainId });
 	block.appendChild(title);
-	const cards = createDiv({ cls: `${PREFIX}-domain-cards` });
-	renderCardSequence(cards, tasks, actions);
+	// Вложенный role="list" + присоединение к дереву до рендера: иначе
+	// closest('[role="list"]') в карточке не находит внешний список (T027-1).
+	const cards = createDiv({ cls: `${PREFIX}-domain-cards`, attr: { role: 'list' } });
 	block.appendChild(cards);
 	container.appendChild(block);
+	renderCardSequence(cards, tasks, actions);
 }
 
 /* ------------------------------------------------------------------ */
@@ -192,11 +194,16 @@ function renderMatrix(
 ): void {
 	const grid = createDiv({ cls: `${PREFIX}-grid` });
 	for (const { id, labelKey } of QUADRANT_ORDER) {
+		const headingId = `${PREFIX}-quadrant-title-${id}`;
 		const quadrant = createDiv({
 			cls: `${PREFIX}-quadrant ${PREFIX}-quadrant--${id}`,
-			attr: { 'data-quadrant': id, role: 'group' },
+			attr: { 'data-quadrant': id, role: 'group', 'aria-labelledby': headingId },
 		});
-		const title = createEl('h2', { cls: `${PREFIX}-quadrant-title`, text: t(labelKey) });
+		const title = createEl('h2', {
+			cls: `${PREFIX}-quadrant-title`,
+			attr: { id: headingId },
+			text: t(labelKey),
+		});
 		quadrant.appendChild(title);
 		quadrant.appendChild(
 			createDiv({
@@ -206,7 +213,16 @@ function renderMatrix(
 		);
 		const quadrantTasks = tasksByQuadrant.get(id) ?? [];
 		quadrant.appendChild(
-			createSpan({ cls: `${PREFIX}-quadrant-count`, text: String(quadrantTasks.length) }),
+			createSpan({
+				cls: `${PREFIX}-quadrant-count`,
+				attr: {
+					'aria-label': t('card.quadrant.count', {
+						quadrant: t(labelKey),
+						count: String(quadrantTasks.length),
+					}),
+				},
+				text: String(quadrantTasks.length),
+			}),
 		);
 		if (isGroupedByDomain(state)) {
 			const byDomain = new Map<string, Task[]>();
@@ -218,8 +234,14 @@ function renderMatrix(
 			for (const [domainId, domainTasks] of byDomain) {
 				renderDomainBlock(quadrant, domainId, domainTasks, actions);
 			}
-		} else {
-			renderCardSequence(quadrant, quadrantTasks, actions);
+		} else if (quadrantTasks.length > 0) {
+			// Контейнер карточек квадранта — role="list" (пустым квадрантам не нужен).
+			const cards = createDiv({
+				cls: `${PREFIX}-quadrant-cards`,
+				attr: { role: 'list' },
+			});
+			quadrant.appendChild(cards);
+			renderCardSequence(cards, quadrantTasks, actions);
 		}
 		grid.appendChild(quadrant);
 	}
@@ -231,7 +253,18 @@ function renderMatrix(
 /* ------------------------------------------------------------------ */
 
 function renderList(container: HTMLElement, tasks: Task[], state: ViewState, actions: CardActions): void {
-	const list = createDiv({ cls: `${PREFIX}-list`, attr: { role: 'list' } });
+	// Hidden h2 gives the list mode a heading for screen-reader navigation (P3-7);
+	// it sits outside role="list" so list children stay listitems/groups.
+	container.appendChild(
+		createEl('h2', {
+			cls: `${PREFIX}-visually-hidden`,
+			text: t('panel.mode.list'),
+		}),
+	);
+	const list = createDiv({
+		cls: `${PREFIX}-list`,
+		attr: { role: 'list', 'aria-label': t('panel.mode.list') },
+	});
 	if (isGroupedByDomain(state)) {
 		const byDomain = new Map<string, Task[]>();
 		for (const task of tasks) {

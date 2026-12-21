@@ -36,7 +36,11 @@ export function renderTaskMenu(
 	priorities: PriorityDef[],
 	actions: TaskMenuActions = {},
 ): HTMLElement {
-	const menu = createDiv({ cls: `${PREFIX}-menu` });
+	// Немодальный поповер (P2-5): role=menu не подходит — внутри есть <select>.
+	const menu = createDiv({
+		cls: `${PREFIX}-menu`,
+		attr: { role: 'dialog', 'aria-label': t('card.button.menu') },
+	});
 
 	/** Кнопка пункта меню с данными действия. */
 	const item = (actionKey: keyof TaskMenuActions, labelKey: I18nKey): void => {

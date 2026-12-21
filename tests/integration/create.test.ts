@@ -344,8 +344,8 @@ describe('create form — создание заметки (§7.10, FR-16)', () =
 		await submitForm();
 
 		expect(createdPath).toBeUndefined();
-		expect(notice).toHaveBeenCalled();
-		expect(String(notice.mock.calls[0]?.[0])).toContain('Title is required');
+		// Ошибка — только inline у поля (P2-8, T025), без дублирующего Notice.
+		expect(notice).not.toHaveBeenCalled();
 	});
 
 	it('санитизация имени: \\/:*?"<>| → -', async () => {

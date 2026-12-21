@@ -110,20 +110,22 @@ export function renderPanel(
 		},
 	]);
 
-	if (state.manualOrder) {
-		const reset = createEl('button', {
-			cls: `${PREFIX}-button-reset-order`,
-			attr: { type: 'button', 'aria-label': t('panel.button.reset-order') },
-			text: t('panel.button.reset-order'),
-		});
-		reset.addEventListener('click', () => actions.onResetOrder?.());
-		panel.appendChild(reset);
-	}
+	// «Сбросить» присутствует всегда: в авторежиме неактивна, иначе раскладка
+	// панели смещается при переключении «Авто»/«Ручной» (P3-4).
+	const reset = createEl('button', {
+		cls: `${PREFIX}-button-reset-order`,
+		attr: { type: 'button', 'aria-label': t('panel.button.reset-order') },
+		text: t('panel.button.reset-order'),
+	});
+	(reset as HTMLButtonElement).disabled = !state.manualOrder;
+	reset.addEventListener('click', () => actions.onResetOrder?.());
+	panel.appendChild(reset);
 
-	// Вкладки активные / завершённые.
+	// Вкладки активные / завершённые: честные кнопки с aria-pressed в группе
+	// (без неполного tab-паттерна — нет tabpanel/aria-controls/стрелок, P2-2).
 	const tabs = createDiv({
 		cls: `${PREFIX}-tabs`,
-		attr: { role: 'tablist', 'aria-label': t('panel.tabs.label') },
+		attr: { role: 'group', 'aria-label': t('panel.tabs.label') },
 	});
 	const tabOptions: Array<{ tab: 'active' | 'completed'; label: string; count?: number }> = [
 		{ tab: 'active', label: t('view.tab.active'), count: counts?.active },
@@ -136,8 +138,7 @@ export function renderPanel(
 			cls: `${PREFIX}-tab${active ? ` ${PREFIX}-tab--active` : ''}`,
 			attr: {
 				type: 'button',
-				role: 'tab',
-				'aria-selected': String(active),
+				'aria-pressed': String(active),
 				'data-tab': tab,
 			},
 			text,

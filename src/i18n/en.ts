@@ -4,7 +4,7 @@ export const en = {
 	'view.tab.active': 'Active',
 	'view.tab.completed': 'Completed',
 	'view.empty.title': 'No tasks',
-	'view.empty.hint': 'Create your first task with "+".',
+	'view.empty.hint': 'Create your first task.',
 	'view.empty.no-root': 'Tasks root folder is not set',
 	'view.empty.no-root-hint': 'Set it in Settings → General.',
 
@@ -108,6 +108,7 @@ export const en = {
 	'card.quadrant.q2.hint': 'Important, not urgent',
 	'card.quadrant.q3.hint': 'Urgent, not important',
 	'card.quadrant.q4.hint': 'Not important, not urgent',
+	'card.quadrant.count': '{quadrant}: {count}',
 	'card.domain': 'Domain',
 	'card.manual': 'manual',
 	'value.priority.high': 'High',
@@ -143,6 +144,11 @@ export const en = {
 	'effort.unit.min': 'min',
 	'form.button.submit': 'Create',
 	'form.button.cancel': 'Cancel',
+	'form.button.addDomain': 'Add domain',
+	'form.button.addSubdomain': 'Add subdomain',
+	'form.button.addListFile': 'Add list file',
+	'form.button.addPriority': 'Add priority',
+	'form.button.addEnergy': 'Add energy',
 	'form.error.emptyTitle': 'Title is required',
 	'form.error.listUnavailable': 'No list files available',
 } as const;
