@@ -33,7 +33,7 @@ Detailed Russian guide: [USER_GUIDE.md](USER_GUIDE.md).
 2. Create a folder per domain inside it, for example `Tasks/Work`. Domains are just folders; there is no separate domain editor.
 3. Add tasks — run **Add task**, press **New task** in the dashboard, or use **Insert list item** in a list file.
 
-New notes created inside the tasks root automatically get the task frontmatter (`type`, `status`, `priority`, `due`, `effort`, `energy`). Run **Open guide** to write `_Task Matrix.md` with the full explanation.
+New notes created inside the tasks root automatically get the task frontmatter (`type`, `status`, `priority`, `due`, `effort`, `energy`, `subdomain`). Run **Open guide** to write `_Task Matrix.md` with the full explanation.
 
 ### Task as a note
 
@@ -66,13 +66,14 @@ type: list
     - Energy: high
 ```
 
-Parameter names are accepted in English and Russian. The language of a list file is detected from its existing keys, so files are never rewritten when the UI language changes.
+Parameter names are accepted in English and Russian. The language of a list file is detected from its existing keys, so edits never rewrite existing keys when the UI language changes; new items (form, Insert list item, Enter) use English keys.
 
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | Open dashboard | Opens or focuses the Task Matrix view |
+| Open completed | Opens the dashboard on the Completed tab |
 | Add task | Creates a task note or a list item |
 | Insert list item | Inserts a checkbox item with task parameters at the cursor |
 | Open guide | Writes `_Task Matrix.md` with setup, quadrants and formats |
@@ -85,7 +86,7 @@ Parameter names are accepted in English and Russian. The language of a list file
 - **General** — tasks root, interface language, default format, default list file.
 - **Scoring** — priority and urgency weights, urgency window, effort exponent, energy direction and strength.
 - **Dictionaries** — priorities and energies with their scores/values. Effort is free-form minutes/hours.
-- **Domains** — domains, weights, icons and subdomains; `_domain.md` stores per-domain defaults.
+- **Domains** — domains are folders under the tasks root; `_domain.md` holds weight, icon, subdomains and defaults. There is no separate domains editor in settings.
 
 Every scoring coefficient is configurable. With `energyStrength` at `0` and `effortExponent` at `0`, ordering is priority plus urgency only.
 
@@ -115,6 +116,7 @@ src/
 ├── ui/        # cards, panel, menu, forms, a11y helpers, description
 ├── settings/  # settings tab, settings page, domains page
 ├── commands/  # commands and "Make task"
+├── editor/    # Enter-to-insert list items, parameter value suggestions
 └── i18n/      # en/ru dictionaries
 ```
 
