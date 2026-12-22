@@ -198,7 +198,38 @@ describe('карточка — действия и aria (§7.8, FR-14, NFR-7)', 
 		expect(card.querySelector('.task-matrix-title')?.getAttribute('aria-label')).toBe('Open: Card');
 	});
 
-	it('без обработчика меню кнопка «⋯» отключена', () => {
+	it('иконки кнопок — SVG через setIcon, без текстовых символов; title заголовка — полное название', () => {
+		const root = mount();
+		const card = renderTaskCard(root, makeTask({ displayTitle: 'Long title', description: 'Details' }), {
+			onMenu: vi.fn(),
+		});
+
+		for (const selector of ['[data-action="open-source"]', '[data-action="menu"]']) {
+			const button = card.querySelector(selector)!;
+			expect(button.querySelector('svg')).not.toBeNull();
+			expect(button.textContent).not.toContain('↗');
+			expect(button.textContent).not.toContain('⋯');
+		}
+		expect(card.querySelector('[data-action="open-source"] svg')?.getAttribute('data-icon')).toBe('external-link');
+		expect(card.querySelector('[data-action="menu"] svg')?.getAttribute('data-icon')).toBe('more-horizontal');
+
+		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBe('Long title\nDetails');
+	});
+
+	it('role="listitem" — только внутри role="list"', () => {
+		const plain = mount();
+		const outside = renderTaskCard(plain, makeTask());
+		expect(outside.getAttribute('role')).toBeNull();
+
+		const listRoot = mount();
+		const list = document.createElement('div');
+		list.setAttribute('role', 'list');
+		listRoot.appendChild(list);
+		const inside = renderTaskCard(list, makeTask());
+		expect(inside.getAttribute('role')).toBe('listitem');
+	});
+
+	it('без обработчика меню кнопка меню отключена', () => {
 		const root = mount();
 		const card = renderTaskCard(root, makeTask());
 		const menuButton = card.querySelector('[data-action="menu"]') as HTMLButtonElement;
@@ -245,14 +276,15 @@ describe('меню задач — клавиатура (§7.8, FR-14)', () => {
 });
 
 describe('панель — aria (§7.8, NFR-7)', () => {
-	it('сегменты aria-pressed, вкладки aria-selected, «Новая задача» с aria-label', () => {
+	it('сегменты и вкладки aria-pressed, «Новая задача» с aria-label', () => {
 		const root = mount();
 		renderPanel(root, initialViewState({ view: { showQuadrants: true, groupByDomain: false, activeTab: 'active', manualOrder: true } }));
 
 		const active = root.querySelector('.task-matrix-tab[data-tab="active"]')!;
 		const completed = root.querySelector('.task-matrix-tab[data-tab="completed"]')!;
-		expect(active.getAttribute('aria-selected')).toBe('true');
-		expect(completed.getAttribute('aria-selected')).toBe('false');
+		expect(active.getAttribute('aria-pressed')).toBe('true');
+		expect(completed.getAttribute('aria-pressed')).toBe('false');
+		expect(active.getAttribute('role')).toBeNull();
 
 		const segments = root.querySelectorAll('.task-matrix-segment');
 		expect(segments).toHaveLength(6);
@@ -269,14 +301,14 @@ describe('styles.css — мобильная раскладка (§7.8, NFR-7)', 
 	const cssPath = join(process.cwd(), 'styles.css');
 	const css = existsSync(cssPath) ? readFileSync(cssPath, 'utf8') : '';
 
-	it('есть медиазапрос узкого экрана и одна колонка матрицы', () => {
+	it('узкий вид: container-запрос даёт одну колонку, медиазапрос остаётся для body-элементов', () => {
 		expect(css).toContain('@media (max-width: 719px)');
-		expect(css).toMatch(/@media \(max-width: 719px\)[\s\S]*\.task-matrix-grid\s*\{\s*grid-template-columns:\s*1fr;/);
+		expect(css).toMatch(/@container task-matrix-view \(max-width: 899px\)[\s\S]*\.task-matrix-grid\s*\{\s*grid-template-columns:\s*1fr;/);
 	});
 
 	it('иконки карточки: 32 px на десктопе и 44 px на телефоне', () => {
 		expect(css).toMatch(/\.task-matrix-icon-button\s*\{[^}]*width:\s*32px;/);
-		expect(css).toMatch(/@media \(max-width: 719px\)[\s\S]*\.task-matrix-icon-button\s*\{[^}]*min-width:\s*44px;/);
+		expect(css).toMatch(/@container task-matrix-view \(max-width: 899px\)[\s\S]*\.task-matrix-icon-button\s*\{[^}]*min-width:\s*44px;/);
 		expect(css).toMatch(/\.task-matrix-menu-item\s*\{[^}]*min-height:\s*32px;/);
 	});
 

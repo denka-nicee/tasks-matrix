@@ -21,6 +21,13 @@ export class EventRef {}
 
 export type IconName = string;
 
+/** Minimal setIcon: appends an <svg> placeholder tagged with the icon id. */
+export function setIcon(parent: HTMLElement, iconId: IconName): void {
+	const svg = parent.ownerDocument.createElementNS('http://www.w3.org/2000/svg', 'svg');
+	svg.setAttribute('data-icon', iconId);
+	parent.appendChild(svg);
+}
+
 export class Component {
 	protected app: App | null = null;
 

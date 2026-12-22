@@ -29,6 +29,7 @@ import type {
 	TaskMatrixSettings,
 } from '../model/types.js';
 import { t } from '../i18n/index.js';
+import { openOverlay } from '../ui/overlay.js';
 import { createDiv, createEl } from '../view/render.js';
 import {
 	persistSettings,
@@ -87,35 +88,44 @@ function buildEntry(
 /**
  * Modal form for adding a dictionary entry: `id`, numeric value
  * (`score`/`hours`/`value`) and an optional label.
+ *
+ * Rendered through `openOverlay` (T024, §3 P1-1): the dialog is created in
+ * the **active** document (the settings popout window), not in the main
+ * window's `document.body`, and gets focus trapping/Escape/focus return
+ * from the shared overlay (T023). Each label is bound to its field via
+ * `for`/`id` (§4 P2-7), so clicking the label focuses the field.
  */
 function openDictionaryEntryModal(
 	kind: DictionaryKind,
 	onSubmit: (entry: DictionaryEntry) => void,
 ): void {
-	const overlay = createDiv({ cls: `${PREFIX}-modal-overlay` });
-	const modal = createDiv({
-		cls: `${PREFIX}-modal`,
-		attr: { role: 'dialog', 'aria-modal': 'true' },
-	});
+	const modal = createDiv({ cls: `${PREFIX}-dictionary-modal` });
 	modal.appendChild(
 		createEl('h2', { cls: `${PREFIX}-modal-title`, text: dictionaryHeading(kind) }),
 	);
 
-	const field = (label: string, type: string): HTMLInputElement => {
+	const field = (label: string, type: string, key: string): HTMLInputElement => {
+		const inputId = `${PREFIX}-dictionary-${kind}-${key}`;
 		const wrap = createDiv({ cls: `${PREFIX}-modal-field` });
-		wrap.appendChild(createEl('label', { cls: `${PREFIX}-modal-label`, text: label }));
+		wrap.appendChild(
+			createEl('label', {
+				cls: `${PREFIX}-modal-label`,
+				text: label,
+				attr: { for: inputId },
+			}),
+		);
 		const input = createEl('input', {
 			cls: `${PREFIX}-modal-input`,
-			attr: { type },
+			attr: { id: inputId, type },
 		}) as HTMLInputElement;
 		wrap.appendChild(input);
 		modal.appendChild(wrap);
 		return input;
 	};
 
-	const idInput = field('id', 'text');
-	const valueInput = field(numericLabel(kind), 'number');
-	const labelInput = field('label', 'text');
+	const idInput = field('id', 'text', 'id');
+	const valueInput = field(numericLabel(kind), 'number', 'value');
+	const labelInput = field('label', 'text', 'label');
 
 	const error = createDiv({
 		cls: `${PREFIX}-modal-error`,
@@ -137,10 +147,10 @@ function openDictionaryEntryModal(
 	buttons.appendChild(cancelButton);
 	buttons.appendChild(submitButton);
 	modal.appendChild(buttons);
-	overlay.appendChild(modal);
 
+	let handle: ReturnType<typeof openOverlay> | undefined;
 	const close = (): void => {
-		overlay.remove();
+		handle?.close();
 	};
 
 	cancelButton.addEventListener('click', close);
@@ -161,7 +171,7 @@ function openDictionaryEntryModal(
 		close();
 	});
 
-	document.body.appendChild(overlay);
+	handle = openOverlay(modal);
 }
 
 export class TaskMatrixSettingTab extends PluginSettingTab {

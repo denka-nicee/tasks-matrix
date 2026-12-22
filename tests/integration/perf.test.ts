@@ -83,7 +83,7 @@ describe('пустые состояния (§7.13)', () => {
 		expect(empty.querySelector('.task-matrix-button-add')).toBeNull();
 	});
 
-	it('нет задач → пустое состояние с кнопкой «+», вызывающей создание', () => {
+	it('нет задач → пустое состояние с кнопкой «Новая задача», вызывающей создание', () => {
 		const container = document.createElement('div');
 		const onAdd = vi.fn();
 		renderDashboard(container, {
@@ -97,7 +97,7 @@ describe('пустые состояния (§7.13)', () => {
 			'.task-matrix-empty .task-matrix-button-add',
 		) as HTMLButtonElement;
 		expect(button).not.toBeNull();
-		expect(button.getAttribute('aria-label')).toBe('+');
+		expect(button.getAttribute('aria-label')).toBe('New task');
 		button.click();
 		expect(onAdd).toHaveBeenCalledTimes(1);
 	});

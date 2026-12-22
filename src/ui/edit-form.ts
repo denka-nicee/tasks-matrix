@@ -364,16 +364,24 @@ export function renderEditForm(
 	const isNote = task.source === 'note';
 
 	const form = createEl('form', { cls: `${PREFIX}-edit-form` });
+	const errorId = `${PREFIX}-edit-title-error`;
 	const error = createDiv({
 		cls: `${PREFIX}-edit-error`,
-		attr: { role: 'alert' },
+		attr: { role: 'alert', id: errorId },
 	});
 
 	form.appendChild(createEl('h2', { cls: `${PREFIX}-edit-title`, text: t('menu.edit') }));
 
-	const field = (label: string, control: HTMLElement): void => {
+	const field = (label: string, control: HTMLElement, id: string): void => {
 		const wrap = createDiv({ cls: `${PREFIX}-edit-field` });
-		wrap.appendChild(createEl('label', { cls: `${PREFIX}-edit-label`, text: label }));
+		control.id = `${PREFIX}-edit-${id}`;
+		wrap.appendChild(
+			createEl('label', {
+				cls: `${PREFIX}-edit-label`,
+				text: label,
+				attr: { for: control.id },
+			}),
+		);
 		wrap.appendChild(control);
 		form.appendChild(wrap);
 	};
@@ -383,15 +391,39 @@ export function renderEditForm(
 	// алиасом ссылки/`link`), иначе сохранение без правок переименует файл.
 	const initialTitle = isNote ? fileStem(task.filePath) : task.displayTitle;
 	const titleInput = textInput(`${PREFIX}-edit-title-input`, 'text', initialTitle);
-	field(t('form.field.title'), titleInput);
+	field(t('form.field.title'), titleInput, 'title');
 	form.appendChild(error);
 
+	titleInput.setAttribute('aria-describedby', errorId);
+	// Ошибка — только inline у поля (P2-8); снимается при исправлении значения.
+	const showTitleError = (): void => {
+		error.textContent = t('form.error.emptyTitle');
+		titleInput.setAttribute('aria-invalid', 'true');
+	};
+	const clearTitleError = (): void => {
+		error.textContent = '';
+		titleInput.removeAttribute('aria-invalid');
+	};
+	titleInput.addEventListener('input', () => {
+		if (titleInput.value.trim()) clearTitleError();
+	});
+
 	// --- Формат (только отображение, изменить нельзя) ---
+	// Не `field()`: значение — span, не labelable-контрол, поэтому подпись —
+	// обычный span без `for` (иначе `label.control === null`).
 	const formatValue = createSpan({
 		cls: `${PREFIX}-edit-format`,
 		text: isNote ? t('settings.format.note') : t('settings.format.list'),
 	});
-	field(t('form.field.format'), formatValue);
+	const formatField = createDiv({ cls: `${PREFIX}-edit-field` });
+	formatField.appendChild(
+		createSpan({
+			cls: `${PREFIX}-edit-label`,
+			text: t('form.field.format'),
+		}),
+	);
+	formatField.appendChild(formatValue);
+	form.appendChild(formatField);
 
 	// --- Поддомен ---
 	const subdomainInput = textInput(
@@ -399,7 +431,7 @@ export function renderEditForm(
 		'text',
 		task.subdomain,
 	);
-	field(t('form.field.subdomain'), subdomainInput);
+	field(t('form.field.subdomain'), subdomainInput, 'subdomain');
 
 	// --- Приоритет ---
 	const prioritySelect = selectEl(
@@ -410,11 +442,11 @@ export function renderEditForm(
 		],
 		task.priority,
 	);
-	field(t('card.meta.priority'), prioritySelect);
+	field(t('card.meta.priority'), prioritySelect, 'priority');
 
 	// --- Срок ---
 	const dueInput = textInput(`${PREFIX}-edit-due-input`, 'date', task.due);
-	field(t('card.meta.due'), dueInput);
+	field(t('card.meta.due'), dueInput, 'due');
 
 	// --- Трудозатраты: свободный ввод ---
 	const effortInput = textInput(`${PREFIX}-edit-effort-input`, 'text', task.effort);
@@ -427,7 +459,7 @@ export function renderEditForm(
 		opt.value = v;
 		effortList.appendChild(opt);
 	});
-	field(t('card.meta.effort'), effortInput);
+	field(t('card.meta.effort'), effortInput, 'effort');
 	form.appendChild(effortList);
 
 	// --- Энергия ---
@@ -439,21 +471,21 @@ export function renderEditForm(
 		],
 		task.energy,
 	);
-	field(t('card.meta.energy'), energySelect);
+	field(t('card.meta.energy'), energySelect, 'energy');
 
 	// --- Ссылка (заметка) / Описание (список) ---
 	let linkInput: HTMLInputElement | undefined;
 	let descInput: HTMLTextAreaElement | undefined;
 	if (isNote) {
 		linkInput = textInput(`${PREFIX}-edit-link-input`, 'text', task.linkTarget);
-		field(t('form.field.link'), linkInput);
+		field(t('form.field.link'), linkInput, 'link');
 	} else {
 		descInput = createEl('textarea', {
 			cls: `${PREFIX}-edit-description-input`,
 			attr: { rows: '3' },
 		}) as HTMLTextAreaElement;
 		descInput.value = task.description ?? '';
-		field(t('form.field.description'), descInput);
+		field(t('form.field.description'), descInput, 'description');
 	}
 
 	// --- Статус ---
@@ -462,7 +494,7 @@ export function renderEditForm(
 		STATUSES.map(({ value, labelKey }) => ({ value, label: t(labelKey) })),
 		task.status,
 	);
-	field(t('menu.status'), statusSelect);
+	field(t('menu.status'), statusSelect, 'status');
 
 	// --- Кнопки ---
 	const buttons = createDiv({ cls: `${PREFIX}-edit-buttons` });
@@ -513,12 +545,11 @@ export function renderEditForm(
 		event?.preventDefault();
 
 		if (!titleInput.value.trim()) {
-			error.textContent = t('form.error.emptyTitle');
+			showTitleError();
 			titleInput.focus();
-			new Notice(t('form.error.emptyTitle'));
 			return;
 		}
-		error.textContent = '';
+		clearTitleError();
 
 		const changes = collectChanges();
 		try {

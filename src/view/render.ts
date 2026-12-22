@@ -13,8 +13,14 @@ import type { Task } from '../model/types.js';
 import type { ViewState } from './state.js';
 import { isCompletedTab, isGroupedByDomain, isMatrix } from './state.js';
 import { renderTaskCard, type CardActions } from '../ui/task-card.js';
-import { renderPanel } from '../ui/panel.js';
-import { renderEmptyState } from './empty-state.js';
+import { renderPanel, type PanelFilterOption, type PanelFilterOptions } from '../ui/panel.js';
+import { renderEmptyState, renderNoResultsState } from './empty-state.js';
+import {
+	EMPTY_FILTER,
+	filterTasks,
+	hasActiveFilters,
+	type FilterState,
+} from './filter.js';
 import { t, type I18nKey } from '../i18n/index.js';
 
 const PREFIX = 'task-matrix';
@@ -167,10 +173,12 @@ function renderDomainBlock(
 	const block = createDiv({ cls: `${PREFIX}-domain-block`, attr: { 'data-domain': domainId } });
 	const title = createEl('h3', { cls: `${PREFIX}-domain-title`, text: domainId });
 	block.appendChild(title);
-	const cards = createDiv({ cls: `${PREFIX}-domain-cards` });
-	renderCardSequence(cards, tasks, actions);
+	// Вложенный role="list" + присоединение к дереву до рендера: иначе
+	// closest('[role="list"]') в карточке не находит внешний список (T027-1).
+	const cards = createDiv({ cls: `${PREFIX}-domain-cards`, attr: { role: 'list' } });
 	block.appendChild(cards);
 	container.appendChild(block);
+	renderCardSequence(cards, tasks, actions);
 }
 
 /* ------------------------------------------------------------------ */
@@ -192,11 +200,16 @@ function renderMatrix(
 ): void {
 	const grid = createDiv({ cls: `${PREFIX}-grid` });
 	for (const { id, labelKey } of QUADRANT_ORDER) {
+		const headingId = `${PREFIX}-quadrant-title-${id}`;
 		const quadrant = createDiv({
 			cls: `${PREFIX}-quadrant ${PREFIX}-quadrant--${id}`,
-			attr: { 'data-quadrant': id, role: 'group' },
+			attr: { 'data-quadrant': id, role: 'group', 'aria-labelledby': headingId },
 		});
-		const title = createEl('h2', { cls: `${PREFIX}-quadrant-title`, text: t(labelKey) });
+		const title = createEl('h2', {
+			cls: `${PREFIX}-quadrant-title`,
+			attr: { id: headingId },
+			text: t(labelKey),
+		});
 		quadrant.appendChild(title);
 		quadrant.appendChild(
 			createDiv({
@@ -206,7 +219,16 @@ function renderMatrix(
 		);
 		const quadrantTasks = tasksByQuadrant.get(id) ?? [];
 		quadrant.appendChild(
-			createSpan({ cls: `${PREFIX}-quadrant-count`, text: String(quadrantTasks.length) }),
+			createSpan({
+				cls: `${PREFIX}-quadrant-count`,
+				attr: {
+					'aria-label': t('card.quadrant.count', {
+						quadrant: t(labelKey),
+						count: String(quadrantTasks.length),
+					}),
+				},
+				text: String(quadrantTasks.length),
+			}),
 		);
 		if (isGroupedByDomain(state)) {
 			const byDomain = new Map<string, Task[]>();
@@ -218,8 +240,14 @@ function renderMatrix(
 			for (const [domainId, domainTasks] of byDomain) {
 				renderDomainBlock(quadrant, domainId, domainTasks, actions);
 			}
-		} else {
-			renderCardSequence(quadrant, quadrantTasks, actions);
+		} else if (quadrantTasks.length > 0) {
+			// Контейнер карточек квадранта — role="list" (пустым квадрантам не нужен).
+			const cards = createDiv({
+				cls: `${PREFIX}-quadrant-cards`,
+				attr: { role: 'list' },
+			});
+			quadrant.appendChild(cards);
+			renderCardSequence(cards, quadrantTasks, actions);
 		}
 		grid.appendChild(quadrant);
 	}
@@ -231,7 +259,18 @@ function renderMatrix(
 /* ------------------------------------------------------------------ */
 
 function renderList(container: HTMLElement, tasks: Task[], state: ViewState, actions: CardActions): void {
-	const list = createDiv({ cls: `${PREFIX}-list`, attr: { role: 'list' } });
+	// Hidden h2 gives the list mode a heading for screen-reader navigation (P3-7);
+	// it sits outside role="list" so list children stay listitems/groups.
+	container.appendChild(
+		createEl('h2', {
+			cls: `${PREFIX}-visually-hidden`,
+			text: t('panel.mode.list'),
+		}),
+	);
+	const list = createDiv({
+		cls: `${PREFIX}-list`,
+		attr: { role: 'list', 'aria-label': t('panel.mode.list') },
+	});
 	if (isGroupedByDomain(state)) {
 		const byDomain = new Map<string, Task[]>();
 		for (const task of tasks) {
@@ -254,6 +293,33 @@ function renderList(container: HTMLElement, tasks: Task[], state: ViewState, act
 
 export type DashboardActions = CardActions;
 
+/** Словари для селектов панели; `undefined` — словарь не задан (значение не отсекается). */
+export interface FilterDictionaries {
+	priorities?: PanelFilterOption[];
+	energies?: PanelFilterOption[];
+	domains?: PanelFilterOption[];
+}
+
+/**
+ * Эффективный фильтр (§5.3, п. 7 задачи): значение вне заданного словаря
+ * считается неактивным, чтобы список задач не пустел из-за битого значения.
+ */
+export function resolveEffectiveFilter(
+	filter: FilterState,
+	dicts: FilterDictionaries = {},
+): FilterState {
+	const inDict = (list: PanelFilterOption[] | undefined, value: string | null): string | null => {
+		if (value === null || list === undefined) return value;
+		return list.some((option) => option.id === value) ? value : null;
+	};
+	return {
+		...filter,
+		priority: inDict(dicts.priorities, filter.priority),
+		energy: inDict(dicts.energies, filter.energy),
+		domain: inDict(dicts.domains, filter.domain),
+	};
+}
+
 export function renderDashboard(
 	container: HTMLElement,
 	params: {
@@ -262,39 +328,111 @@ export function renderDashboard(
 		hasRoot: boolean;
 		panelActions?: Parameters<typeof renderPanel>[2];
 		cardActions?: DashboardActions;
-		/** Рендер вкладки «Завершённые» (модуль `completed-tab.ts`). */
-		completedRenderer?: (content: HTMLElement) => void;
+		/** Рендер вкладки «Завершённые» (модуль `completed-tab.ts`); второй аргумент — уже отфильтрованные задачи. */
+		completedRenderer?: (content: HTMLElement, tasks: Task[]) => void;
+		/** Фильтры панели развёрнуты на узком экране (по умолчанию свёрнуты). */
+		panelExpanded?: boolean;
+		/** Поиск и фильтры (§5.3–§5.4); без них поведение прежнее. */
+		filter?: FilterState;
+		filterOptions?: PanelFilterOptions;
+		priorities?: PanelFilterOption[];
+		energies?: PanelFilterOption[];
+		domains?: PanelFilterOption[];
+		onFilterChange?: (patch: Partial<FilterState>) => void;
+		onFilterReset?: () => void;
+		/** Момент «сегодня» для бакетов срока (тесты). */
+		now?: Date;
 	},
 ): void {
 	container.replaceChildren();
 	const fragment = createFragment();
-	const actions = params.cardActions ?? {};
+	const rawActions = params.cardActions ?? {};
 
-	// Панель управления.
-	const panel = createDiv({ cls: `${PREFIX}-panel` });
+	// Фильтр: явные параметры приоритетнее filterOptions, те — panelActions (§4).
+	const priorities = params.priorities ?? params.filterOptions?.priorities ?? params.panelActions?.priorities;
+	const energies = params.energies ?? params.filterOptions?.energies ?? params.panelActions?.energies;
+	const domains = params.domains ?? params.filterOptions?.domains ?? params.panelActions?.domains;
+	const onFilterChange =
+		params.onFilterChange ?? params.filterOptions?.onFilterChange ?? params.panelActions?.onFilterChange;
+	const onFilterReset =
+		params.onFilterReset ?? params.filterOptions?.onFilterReset ?? params.panelActions?.onFilterReset;
+	const rawFilter = params.filter ?? params.filterOptions?.filter ?? params.panelActions?.filter;
+	const hasFilterFeature =
+		rawFilter !== undefined ||
+		params.filterOptions !== undefined ||
+		params.onFilterChange !== undefined ||
+		params.onFilterReset !== undefined ||
+		params.panelActions?.onFilterChange !== undefined ||
+		params.panelActions?.onFilterReset !== undefined;
+	const effectiveFilter: FilterState | undefined = hasFilterFeature
+		? resolveEffectiveFilter(rawFilter ?? EMPTY_FILTER, { priorities, energies, domains })
+		: undefined;
+	const filterActive = effectiveFilter !== undefined && hasActiveFilters(effectiveFilter);
+	const applyFilter = (list: Task[]): Task[] =>
+		effectiveFilter !== undefined ? filterTasks(list, effectiveFilter, params.now) : list;
+
+	// Пока фильтр активен, ручной порядок недоступен (§5.3.4):
+	// без onDropTask карточки не перетаскиваются и зон вставки нет.
+	const actions: DashboardActions = filterActive ? { ...rawActions, onDropTask: undefined } : rawActions;
+
+	const panelActions: Parameters<typeof renderPanel>[2] = effectiveFilter
+		? {
+				...params.panelActions,
+				filter: effectiveFilter,
+				priorities,
+				energies,
+				domains,
+				onFilterChange,
+				onFilterReset,
+			}
+		: params.panelActions;
+
+	// Панель управления. Счётчики — после фильтрации (§5.3.2).
+	const panelHost = createDiv();
 	const isDone = (task: Task): boolean => task.status === 'done' || task.status === 'canceled';
-	renderPanel(panel, params.state, params.panelActions, {
-		active: params.tasks.filter((task) => !isDone(task)).length,
-		completed: params.tasks.filter((task) => isDone(task)).length,
-	});
+	const panel = renderPanel(
+		panelHost,
+		params.state,
+		panelActions,
+		{
+			active: applyFilter(params.tasks.filter((task) => !isDone(task))).length,
+			completed: applyFilter(params.tasks.filter(isDone)).length,
+		},
+		effectiveFilter
+			? { filter: effectiveFilter, priorities, energies, domains, onFilterChange, onFilterReset }
+			: undefined,
+		params.panelExpanded ?? false,
+	);
 	fragment.appendChild(panel);
 
-	// Содержимое.
+	// Содержимое. Фильтр применяется до раскладки по квадрантам и доменам (§5.3.1).
 	const content = createDiv({ cls: `${PREFIX}-content` });
 
 	if (isCompletedTab(params.state) && params.completedRenderer) {
-		params.completedRenderer(content);
+		const completedAll = params.tasks.filter(isDone);
+		const completedVisible = applyFilter(completedAll);
+		if (filterActive && params.hasRoot && completedVisible.length === 0 && completedAll.length > 0) {
+			renderNoResultsState(content, { onReset: onFilterReset });
+		} else {
+			params.completedRenderer(content, applyFilter(params.tasks));
+		}
 	} else {
 		const completed = (task: Task): boolean => task.status === 'done' || task.status === 'canceled';
-		const tasks = params.tasks.filter(
+		const tabTasks = params.tasks.filter(
 			(task) => (params.state.activeTab === 'completed') === completed(task),
 		);
+		// До фильтрации (§5.3.1): пустой результат ≠ пустой вольт (§5.3.3).
+		const tasks = applyFilter(tabTasks);
 
 		if (tasks.length === 0) {
-			renderEmptyState(content, {
-				hasRoot: params.hasRoot,
-				onAdd: params.panelActions?.onAdd,
-			});
+			if (params.hasRoot && filterActive && tabTasks.length > 0) {
+				renderNoResultsState(content, { onReset: onFilterReset });
+			} else {
+				renderEmptyState(content, {
+					hasRoot: params.hasRoot,
+					onAdd: params.panelActions?.onAdd,
+				});
+			}
 		} else if (isMatrix(params.state)) {
 			const tasksByQuadrant = new Map<string, Task[]>();
 			for (const task of tasks) {

@@ -26,7 +26,13 @@ import {
 	ensureDomainFolder,
 } from '../data/domains-ops.js';
 import { resetBoost, writeBoost, calculateBoost } from './reorder.js';
-import { renderDashboard, createDiv, createEl } from './render.js';
+import { renderDashboard, createDiv, createEl, resolveEffectiveFilter, type FilterDictionaries } from './render.js';
+import {
+	EMPTY_FILTER,
+	filterTasks,
+	hasActiveFilters,
+	type FilterState,
+} from './filter.js';
 import { renderCompletedTab } from './completed-tab.js';
 import { initialViewState, type ViewState } from './state.js';
 import { renderTaskMenu, type TaskMenuActions } from '../ui/task-menu.js';
@@ -54,12 +60,25 @@ export class TaskMatrixView extends ItemView {
 	private readonly store: TaskStore;
 	private readonly persist?: () => void;
 	private state: ViewState;
+	/**
+	 * Состояние поиска/фильтров (§5.4): живёт только в открытом виде,
+	 * в `settings.view` не пишется и между сессиями не сохраняется.
+	 */
+	private filter: FilterState = { ...EMPTY_FILTER };
 	private unsubscribe?: () => void;
+	/** Фильтры панели развёрнуты на узком экране (несохраняемое UI-состояние). */
+	private panelExpanded = false;
 
 	/** Задачи последней сборки — источник порядка для «Выше»/«Ниже». */
 	private tasks: Task[] = [];
 	private menuEl: HTMLElement | null = null;
 	private menuCleanup: Array<() => void> = [];
+	/** Кнопка, открывшая меню: на неё возвращается фокус при закрытии (P2-6). */
+	private menuTrigger: HTMLElement | null = null;
+	private menuTaskId: string | null = null;
+	private menuTriggerAction = 'menu';
+	/** После записи из <select> меню переоткрывается, а не закрывается записью (P2-5). */
+	private menuReopen: { taskId: string; selectAction: string } | null = null;
 	private descriptions?: DescriptionLoader;
 
 	constructor(
@@ -88,6 +107,7 @@ export class TaskMatrixView extends ItemView {
 	}
 
 	protected async onOpen(): Promise<void> {
+		this.filter = { ...EMPTY_FILTER };
 		setLocale(resolveViewLocale(this.settings.locale));
 		this.contentEl.classList.add('task-matrix-view');
 		await this.render();
@@ -97,7 +117,7 @@ export class TaskMatrixView extends ItemView {
 	protected async onClose(): Promise<void> {
 		this.unsubscribe?.();
 		this.unsubscribe = undefined;
-		this.closeMenu();
+		this.closeMenu(false);
 	}
 
 	/** Полная перерисовка вида (вызывается также извне при смене состояния). */
@@ -105,16 +125,120 @@ export class TaskMatrixView extends ItemView {
 		void this.render();
 	}
 
+	/** Словари панели из настроек и доменов; домены задач добавляются к найденным папкам. */
+	private filterDictionaries(tasks: Task[] = this.tasks): FilterDictionaries {
+		const labelOf = (kind: 'priority' | 'energy', id: string, defLabel?: string): string => {
+			if (defLabel !== undefined) return defLabel;
+			const key = `value.${kind}.${id}` as I18nKey;
+			const translated = t(key);
+			return translated === key ? id : translated;
+		};
+		let collected: Array<{ id: string; label?: string }> = [];
+		try {
+			collected = collectDomains(this.app, this.settings);
+		} catch {
+			collected = [];
+		}
+		const domains = new Map<string, string>();
+		for (const domain of collected) domains.set(domain.id, domain.label ?? domain.id);
+		for (const task of tasks) {
+			if (!domains.has(task.domain)) domains.set(task.domain, task.domain);
+		}
+		return {
+			priorities: this.settings.priorities.map((def) => ({
+				id: def.id,
+				label: labelOf('priority', def.id, def.label),
+			})),
+			energies: this.settings.energies.map((def) => ({
+				id: def.id,
+				label: labelOf('energy', def.id, def.label),
+			})),
+			domains: [...domains.entries()].map(([id, label]) => ({ id, label })),
+		};
+	}
+
+	/** Фильтр с отсечёнными значениями вне словарей (§5.3, п. 7): они неактивны. */
+	private effectiveFilter(tasks: Task[] = this.tasks): FilterState {
+		return resolveEffectiveFilter(this.filter, this.filterDictionaries(tasks));
+	}
+
+	private isFilterActive(): boolean {
+		return hasActiveFilters(this.effectiveFilter());
+	}
+
+	/** Восстанавливает фокус в поиске/селекте после перерисовки панели от ввода. */
+	private restoreFilterFocus(saved: { kind: 'search' | 'select'; index: number; start: number | null; end: number | null } | null): void {
+		if (!saved) return;
+		const selector =
+			saved.kind === 'search' ? '.task-matrix-search-input' : '.task-matrix-filter-select';
+		const target = this.contentEl.querySelectorAll<HTMLElement>(selector)[saved.index];
+		if (!target) return;
+		target.focus();
+		if (saved.kind === 'search' && saved.start !== null && saved.end !== null) {
+			const input = target as HTMLInputElement;
+			if (typeof input.setSelectionRange === 'function') {
+				try {
+					input.setSelectionRange(saved.start, saved.end);
+				} catch {
+					// jsdom/браузер могут не поддерживать selection у этого типа поля.
+				}
+			}
+		}
+	}
+
 	private async render(): Promise<void> {
-		this.closeMenu();
+		// Перерисовка уничтожает меню и его кнопку-инициатор: запоминаем задачу,
+		// чтобы после сборки вернуть фокус новой кнопке (или переоткрыть меню
+		// после смены селекта), а не оставить фокус в body (P2-5, P2-6).
+		const reopen = this.menuReopen;
+		this.menuReopen = null;
+		const restoreTaskId = this.menuEl ? (reopen?.taskId ?? this.menuTaskId) : null;
+		const restoreAction = this.menuTriggerAction;
+		this.closeMenu(false);
+		const doc = this.contentEl.ownerDocument;
+		const activeEl = doc?.activeElement;
+		let savedFocus: { kind: 'search' | 'select'; index: number; start: number | null; end: number | null } | null = null;
+		if (activeEl instanceof HTMLInputElement && activeEl.classList.contains('task-matrix-search-input')) {
+			savedFocus = { kind: 'search', index: 0, start: activeEl.selectionStart, end: activeEl.selectionEnd };
+		} else if (activeEl instanceof HTMLSelectElement && activeEl.classList.contains('task-matrix-filter-select')) {
+			const selects = Array.from(this.contentEl.querySelectorAll('.task-matrix-filter-select'));
+			const index = selects.indexOf(activeEl);
+			if (index >= 0) savedFocus = { kind: 'select', index, start: null, end: null };
+		}
+
 		const tasks = await this.store.buildTasks(this.app, this.settings);
 		this.tasks = tasks;
+
+		// Фильтр не сбрасывается событиями хранилища, переключением вкладки
+		// и режимов (§5.4.3–5.4.4); рендер применяет его к новому списку.
+		const dicts = this.filterDictionaries(tasks);
+		const effective = resolveEffectiveFilter(this.filter, dicts);
+		const filterActive = hasActiveFilters(effective);
+		const onFilterChange = (patch: Partial<FilterState>): void => {
+			this.filter = { ...this.filter, ...patch };
+			this.refresh();
+		};
+		const onFilterReset = (): void => {
+			this.filter = { ...EMPTY_FILTER };
+			this.refresh();
+		};
 
 		renderDashboard(this.contentEl, {
 			tasks,
 			state: this.state,
 			hasRoot: !!this.settings.tasksRoot,
+			panelExpanded: this.panelExpanded,
+			filter: effective,
+			priorities: dicts.priorities,
+			energies: dicts.energies,
+			domains: dicts.domains,
+			onFilterChange,
+			onFilterReset,
 			panelActions: {
+				onTogglePanel: () => {
+					this.panelExpanded = !this.panelExpanded;
+					this.refresh();
+				},
 				onModeChange: (matrix) => {
 					this.state.showQuadrants = matrix;
 					this.settings.view.showQuadrants = matrix;
@@ -136,6 +260,12 @@ export class TaskMatrixView extends ItemView {
 				onResetOrder: () => void this.resetManualOrder(),
 				onTab: (tab) => this.setTab(tab),
 				onAdd: () => this.openCreateForm(),
+				filter: effective,
+				priorities: dicts.priorities,
+				energies: dicts.energies,
+				domains: dicts.domains,
+				onFilterChange,
+				onFilterReset,
 			},
 			cardActions: {
 				onToggle: (task) => void this.toggleStatus(task),
@@ -143,11 +273,14 @@ export class TaskMatrixView extends ItemView {
 				onOpenSource: (task) => void this.openFile(task.filePath, task.line),
 				onMenu: (task, anchor) => this.openMenu(task, anchor),
 				onHover: (task, card) => this.loadDescription(task, card),
-				onDropTask: (draggedId, target, before) => void this.dropTask(draggedId, target, before),
+				// При активном фильтре перетаскивание не стартует (§5.3.4).
+				onDropTask: filterActive
+					? undefined
+					: (draggedId, target, before) => void this.dropTask(draggedId, target, before),
 				onSetPriority: (task, anchor) => this.openPriorityMenu(task, anchor),
 			},
-			completedRenderer: (content) => {
-				renderCompletedTab(content, this.app, tasks, this.state, {
+			completedRenderer: (content, filtered) => {
+				renderCompletedTab(content, this.app, filtered ?? filterTasks(tasks, effective), this.state, {
 					onReturnToWork: () => {
 						this.store.invalidateAll();
 						this.refresh();
@@ -157,6 +290,27 @@ export class TaskMatrixView extends ItemView {
 				});
 			},
 		});
+
+		// task-card ставит кнопке haspopup=menu; меню — dialog-поповер (P2-5):
+		// нормилизуем закрытое состояние в виде, карточку не трогаем.
+		for (const btn of Array.from(this.contentEl.querySelectorAll<HTMLElement>('[data-action="menu"]'))) {
+			btn.setAttribute('aria-haspopup', 'dialog');
+			btn.setAttribute('aria-expanded', 'false');
+		}
+
+		if (reopen) {
+			const task = this.tasks.find((candidate) => candidate.id === reopen.taskId);
+			const trigger = task ? this.findTaskTrigger(task.id, 'menu') : null;
+			if (task && trigger) {
+				this.openMenu(task, trigger, reopen.selectAction);
+			} else if (restoreTaskId) {
+				this.focusViewContainer();
+			}
+		} else if (restoreTaskId && !this.focusTaskTrigger(restoreTaskId, restoreAction)) {
+			this.focusViewContainer();
+		}
+
+		this.restoreFilterFocus(savedFocus);
 	}
 
 	/** Переключение вкладки (используется панелью и командой `open-completed`). */
@@ -217,25 +371,71 @@ export class TaskMatrixView extends ItemView {
 		if (next === 'done') this.showUndoToast(task, previous);
 	}
 
-	/** Ненавязчивая отмена завершения: тост в активном окне (§7.13). */
+	/**
+	 * Ненавязчивая отмена завершения: тост в активном окне (§7.13).
+	 * role=status — только на тексте, кнопка отмены вне статус-региона (P2-9);
+	 * тост фокус не перехватывает, таймер 10 с стоит на hover/focus.
+	 */
 	private showUndoToast(task: Task, previous: Status): void {
 		const doc = this.contentEl.ownerDocument;
 		const toast = doc.createElementNS(XHTML, 'div');
 		toast.className = 'task-matrix-toast';
-		toast.setAttribute('role', 'status');
 		const text = doc.createElementNS(XHTML, 'span');
+		text.setAttribute('role', 'status');
 		text.textContent = `${t('notice.completed')}: ${task.displayTitle}`;
 		const undo = doc.createElementNS(XHTML, 'button') as HTMLButtonElement;
 		undo.className = 'task-matrix-toast-undo';
 		undo.type = 'button';
 		undo.textContent = t('notice.undo');
-		undo.addEventListener('click', () => {
+
+		let timer: number | undefined;
+		let remaining = 10000;
+		let deadline = 0;
+		let hovering = false;
+		let focusing = false;
+		const dismiss = (): void => {
+			if (timer !== undefined) window.clearTimeout(timer);
+			timer = undefined;
 			toast.remove();
+		};
+		const arm = (): void => {
+			deadline = Date.now() + remaining;
+			timer = window.setTimeout(dismiss, remaining);
+		};
+		const pause = (): void => {
+			if (timer === undefined) return;
+			window.clearTimeout(timer);
+			timer = undefined;
+			remaining = Math.max(0, deadline - Date.now());
+		};
+		const resume = (): void => {
+			if (!hovering && !focusing && timer === undefined) arm();
+		};
+		undo.addEventListener('click', () => {
+			dismiss();
 			void this.applyChanges(task, { status: previous });
+		});
+		toast.addEventListener('pointerenter', () => {
+			hovering = true;
+			pause();
+		});
+		toast.addEventListener('pointerleave', () => {
+			hovering = false;
+			resume();
+		});
+		toast.addEventListener('focusin', () => {
+			focusing = true;
+			pause();
+		});
+		toast.addEventListener('focusout', (event) => {
+			const next = event.relatedTarget as Node | null;
+			if (next && toast.contains(next)) return;
+			focusing = false;
+			resume();
 		});
 		toast.append(text, undo);
 		doc.body.appendChild(toast);
-		window.setTimeout(() => toast.remove(), 6000);
+		arm();
 	}
 
 	private async setPriority(task: Task, priority: string): Promise<void> {
@@ -297,8 +497,17 @@ export class TaskMatrixView extends ItemView {
 			onOpenLink: (task) => this.openTaskTarget(task),
 			onOpenSource: (task) => this.openFile(task.filePath, task.line),
 			onEdit: (task) => this.openEditForm(task),
-			onSetPriority: (task, priority) => this.setPriority(task, priority),
-			onSetQuadrant: (task, quadrant) => this.setQuadrant(task, quadrant),
+			onSetPriority: async (task, priority) => {
+				this.menuReopen = { taskId: task.id, selectAction: 'set-priority' };
+				await this.setPriority(task, priority);
+				// Запись без refresh (конфликт) флаг не потребила — меню остаётся как есть.
+				this.menuReopen = null;
+			},
+			onSetQuadrant: async (task, quadrant) => {
+				this.menuReopen = { taskId: task.id, selectAction: 'set-quadrant' };
+				await this.setQuadrant(task, quadrant);
+				this.menuReopen = null;
+			},
 			onMoveUp: (task) => this.move(task, -1),
 			onMoveDown: (task) => this.move(task, 1),
 			onResetBoost: (task) => this.doResetBoost(task),
@@ -308,41 +517,125 @@ export class TaskMatrixView extends ItemView {
 		};
 	}
 
-	private openMenu(task: Task, anchor: HTMLElement): void {
+	private openMenu(task: Task, anchor: HTMLElement, focusSelectAction?: string): void {
 		this.closeMenu();
 		const doc = this.contentEl.ownerDocument;
 		const menu = renderTaskMenu(doc.body, task, this.settings.priorities, this.menuActions());
 		menu.classList.add('task-matrix-menu--floating');
+		this.positionMenu(menu, anchor, 260);
 
-		// Позиционируем рядом с кнопкой, не выходя за окно.
-		const rect = anchor.getBoundingClientRect();
-		const width = 260;
-		const viewportWidth = doc.documentElement.clientWidth;
-		const viewportHeight = doc.documentElement.clientHeight;
-		const left = Math.max(8, Math.min(rect.right - width, viewportWidth - width - 8));
-		const top = Math.max(8, Math.min(rect.bottom + 4, viewportHeight - 340));
-		menu.style.left = `${left}px`;
-		menu.style.top = `${top}px`;
-		menu.style.width = `${width}px`;
+		const trigger = this.resolveMenuTrigger(anchor);
+		trigger.setAttribute('aria-haspopup', 'dialog');
+		trigger.setAttribute('aria-expanded', 'true');
+		this.menuTrigger = trigger;
+		this.menuTaskId = task.id;
+		this.menuTriggerAction = 'menu';
+
+		// Пока фильтр активен, ручной порядок недоступен (§5.3.4).
+		if (this.isFilterActive()) {
+			for (const btn of Array.from(
+				menu.querySelectorAll<HTMLButtonElement>('[data-action="onMoveUp"], [data-action="onMoveDown"]'),
+			)) {
+				btn.disabled = true;
+				btn.setAttribute('aria-disabled', 'true');
+				btn.setAttribute('title', t('panel.filter.manual-order-hint'));
+			}
+		}
 
 		this.menuEl = menu;
 		this.menuCleanup.push(bindEscapeClose(menu, () => this.closeMenu()));
 		this.menuCleanup.push(bindOutsideClose(menu, () => this.closeMenu(), doc));
-		focusFirst(menu);
+		const select = focusSelectAction
+			? menu.querySelector<HTMLElement>(`select[data-action="${focusSelectAction}"]`)
+			: null;
+		if (select) select.focus();
+		else focusFirst(menu);
 	}
 
-	private closeMenu(): void {
+	/**
+	 * Позиционирует меню у якоря внутри окна (P3-6): высота измеряется по
+	 * фактическому меню; если снизу не хватает места — раскрывается вверх,
+	 * max-height от доступной стороны, а не константа.
+	 */
+	private positionMenu(menu: HTMLElement, anchor: HTMLElement, width: number): void {
+		const doc = this.contentEl.ownerDocument;
+		const rect = anchor.getBoundingClientRect();
+		const margin = 8;
+		const gap = 4;
+		const viewportWidth = doc.documentElement.clientWidth;
+		const viewportHeight = doc.documentElement.clientHeight;
+		const left = Math.max(margin, Math.min(rect.right - width, viewportWidth - width - margin));
+		menu.style.left = `${left}px`;
+		menu.style.width = `${width}px`;
+
+		const menuHeight = menu.scrollHeight || menu.offsetHeight;
+		const spaceBelow = Math.max(0, viewportHeight - margin - (rect.bottom + gap));
+		const spaceAbove = Math.max(0, rect.top - gap - margin);
+		const flip = menuHeight > spaceBelow && spaceAbove > spaceBelow;
+		const available = flip ? spaceAbove : spaceBelow;
+		const rendered = menuHeight > 0 ? Math.min(menuHeight, available) : available;
+		const top = flip ? rect.top - gap - rendered : rect.bottom + gap;
+		menu.style.maxHeight = `${available}px`;
+		menu.style.top = `${Math.max(margin, top)}px`;
+	}
+
+	/** Кнопка «Действия» карточки: якорь может быть самой кнопкой или карточкой (contextmenu/long-press). */
+	private resolveMenuTrigger(anchor: HTMLElement): HTMLElement {
+		if (anchor.getAttribute('data-action') === 'menu') return anchor;
+		return anchor.querySelector<HTMLElement>('[data-action="menu"]') ?? anchor;
+	}
+
+	/** Новая кнопка-инициатор задачи после перерисовки; null, если карточки больше нет. */
+	private findTaskTrigger(taskId: string, action: string): HTMLElement | null {
+		const card = Array.from(this.contentEl.querySelectorAll('.task-matrix-card')).find(
+			(el) => el.getAttribute('data-id') === taskId,
+		);
+		return card?.querySelector<HTMLElement>(`[data-action="${action}"]`) ?? null;
+	}
+
+	private focusTaskTrigger(taskId: string, action: string): boolean {
+		const trigger = this.findTaskTrigger(taskId, action);
+		if (!trigger) return false;
+		trigger.focus();
+		return true;
+	}
+
+	/** Карточка исчезла из вида — фокус на контейнер вида, но не в body (P2-6). */
+	private focusViewContainer(): void {
+		if (!this.contentEl.hasAttribute('tabindex')) {
+			this.contentEl.setAttribute('tabindex', '-1');
+		}
+		this.contentEl.focus();
+	}
+
+	private closeMenu(restoreFocus = true): void {
+		const trigger = this.menuTrigger;
+		const taskId = this.menuTaskId;
+		const action = this.menuTriggerAction;
 		for (const cleanup of this.menuCleanup) cleanup();
 		this.menuCleanup = [];
 		this.menuEl?.remove();
 		this.menuEl = null;
+		this.menuTrigger = null;
+		this.menuTaskId = null;
+		trigger?.setAttribute('aria-expanded', 'false');
+		if (!restoreFocus || (!trigger && !taskId)) return;
+		if (trigger?.isConnected) {
+			trigger.focus();
+			return;
+		}
+		if (taskId && this.focusTaskTrigger(taskId, action)) return;
+		this.focusViewContainer();
 	}
 
 	/** Быстрый выбор приоритета по клику на чип (FR-14). */
 	private openPriorityMenu(task: Task, anchor: HTMLElement): void {
 		this.closeMenu();
 		const doc = this.contentEl.ownerDocument;
-		const menu = createDiv({ cls: 'task-matrix-menu task-matrix-menu--floating' });
+		const menu = createDiv({
+			cls: 'task-matrix-menu task-matrix-menu--floating',
+			attr: { role: 'dialog', 'aria-label': t('menu.priority') },
+		});
 		const options: Array<{ id: string; label: string }> = [
 			{ id: '', label: '—' },
 			...this.settings.priorities.map((def) => {
@@ -359,20 +652,23 @@ export class TaskMatrixView extends ItemView {
 				text: option.label,
 			});
 			button.addEventListener('click', () => {
-				this.closeMenu();
-				void this.setPriority(task, option.id);
+				void (async () => {
+					await this.setPriority(task, option.id);
+					// Успешная запись уже закрыла меню перерисовкой и вернула фокус
+					// чипу; при конфликте (без refresh) закрываем здесь.
+					this.closeMenu();
+				})();
 			});
 			menu.appendChild(button);
 		}
 		doc.body.appendChild(menu);
+		this.positionMenu(menu, anchor, 200);
 
-		const rect = anchor.getBoundingClientRect();
-		const width = 200;
-		const left = Math.max(8, Math.min(rect.left, doc.documentElement.clientWidth - width - 8));
-		const top = Math.max(8, Math.min(rect.bottom + 4, doc.documentElement.clientHeight - 260));
-		menu.style.left = `${left}px`;
-		menu.style.top = `${top}px`;
-		menu.style.width = `${width}px`;
+		anchor.setAttribute('aria-haspopup', 'dialog');
+		anchor.setAttribute('aria-expanded', 'true');
+		this.menuTrigger = anchor;
+		this.menuTaskId = task.id;
+		this.menuTriggerAction = 'priority';
 
 		this.menuEl = menu;
 		this.menuCleanup.push(bindEscapeClose(menu, () => this.closeMenu()));
@@ -426,6 +722,7 @@ export class TaskMatrixView extends ItemView {
 	}
 
 	private async move(task: Task, direction: -1 | 1): Promise<void> {
+		if (this.isFilterActive()) return;
 		const group = this.visualGroup(task);
 		const index = group.findIndex((candidate) => candidate.id === task.id);
 		if (index === -1) return;
@@ -480,6 +777,7 @@ export class TaskMatrixView extends ItemView {
 
 	/** Drag&drop: переносит задачу к цели и включает ручной порядок. */
 	private async dropTask(draggedId: string, target: Task, before: boolean): Promise<void> {
+		if (this.isFilterActive()) return;
 		const dragged = this.tasks.find((candidate) => candidate.id === draggedId);
 		if (dragged === undefined || dragged.id === target.id) return;
 
