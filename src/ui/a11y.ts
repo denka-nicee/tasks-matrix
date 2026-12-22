@@ -1,5 +1,5 @@
 ﻿/**
- * A11y helpers for Task Matrix (T019, NFR-7).
+ * A11y helpers for Auto Eisenhower Matrix (T019, NFR-7).
  * Pure DOM helpers: no obsidian dependency.
  */
 

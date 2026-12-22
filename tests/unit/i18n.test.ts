@@ -31,7 +31,7 @@ describe('i18n — completeness (§7.11)', () => {
 describe('i18n — t() substitution (§7.11)', () => {
 	it('translates a plain key for the active locale', () => {
 		setLocale('en');
-		expect(t('view.title')).toBe('Task Matrix');
+		expect(t('view.title')).toBe('Auto Eisenhower Matrix');
 		setLocale('ru');
 		expect(t('view.title')).toBe('Матрица задач');
 		setLocale('en');

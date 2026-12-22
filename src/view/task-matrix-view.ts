@@ -1,5 +1,5 @@
 /**
- * Вид `ItemView` дашборда Task Matrix (§6.5, §7.8, FR-14, NFR-7).
+ * Вид `ItemView` дашборда Auto Eisenhower Matrix (§6.5, §7.8, FR-14, NFR-7).
  *
  * - тип `task-matrix-view`, `getViewType()`/`getDisplayText()`/`getIcon()`;
  * - состояние переключателей/вкладки в `settings.view`;

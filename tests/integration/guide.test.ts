@@ -21,8 +21,8 @@ describe('openGuide (§7.10)', () => {
 
 		await openGuide(app, { ...DEFAULT_SETTINGS, tasksRoot: 'Tasks' });
 
-		expect(created?.path).toBe('Tasks/_Task Matrix.md');
-		expect(created?.content).toContain('# Task Matrix — guide');
+		expect(created?.path).toBe('Tasks/_Auto Eisenhower Matrix.md');
+		expect(created?.content).toContain('# Auto Eisenhower Matrix — guide');
 		expect(created?.content).toContain('## Quadrants');
 		expect(created?.content).toContain('## Manual order');
 	});

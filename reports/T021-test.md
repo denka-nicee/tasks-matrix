@@ -26,7 +26,7 @@
 1. **LICENSE** — MIT. `MIT License`, `Copyright (c) 2026 denka-nicee`. Год совпадает с датой
    проекта (2026), автор — владелец `authorUrl`/`author` из манифеста. `package.json` →
    `"license": "MIT"` (было `0BSD`, изменено). — **OK**
-2. **README.md** — на английском. Присутствуют: название (`# Task Matrix`), описание, установка
+2. **README.md** — на английском. Присутствуют: название (`# Auto Eisenhower Matrix`), описание, установка
    (Manual: `main.js`/`manifest.json`/`styles.css` в `<vault>/.obsidian/plugins/task-matrix/`),
    использование в **обоих форматах** (`type: task` — заметка; `type: list` — пункт списка с
    параметрами), команды (таблица 5 команд), настройки (General/Scoring/Dictionaries/Domains),

@@ -1,6 +1,6 @@
 export const en = {
 	// View (§6.5, §7.8)
-	'view.title': 'Task Matrix',
+	'view.title': 'Auto Eisenhower Matrix',
 	'view.tab.active': 'Active',
 	'view.tab.completed': 'Completed',
 	'view.empty.title': 'No tasks',
@@ -22,7 +22,7 @@ export const en = {
 	'cmd.new-task-title': 'New task',
 
 	// Ribbon
-	'ribbon.dashboard': 'Open Task Matrix',
+	'ribbon.dashboard': 'Open Auto Eisenhower Matrix',
 
 	// Card menu / buttons (§7.8, FR-14)
 	'menu.open': 'Open',

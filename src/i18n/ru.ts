@@ -1,6 +1,6 @@
 export const ru = {
 	// View (§6.5, §7.8)
-	'view.title': 'Матрица задач',
+	'view.title': 'Автоматическая матрица Эйзенхауэра',
 	'view.tab.active': 'Активные',
 	'view.tab.completed': 'Завершённые',
 	'view.empty.title': 'Нет задач',
@@ -22,7 +22,7 @@ export const ru = {
 	'cmd.new-task-title': 'Новая задача',
 
 	// Ribbon
-	'ribbon.dashboard': 'Открыть Task Matrix',
+	'ribbon.dashboard': 'Открыть автоматическую матрицу Эйзенхауэра',
 
 	// Card menu / buttons (§7.8, FR-14)
 	'menu.open': 'Открыть',

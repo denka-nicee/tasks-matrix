@@ -1,8 +1,8 @@
-# Task Matrix
+# Auto Eisenhower Matrix
 
 An Obsidian plugin that turns ordinary Markdown files into an Eisenhower matrix and auto-ordered task lists. No databases, no proprietary formats — tasks stay in your vault as plain Markdown.
 
-![Task Matrix dashboard](assets/dashboard.png)
+![Auto Eisenhower Matrix dashboard](assets/dashboard.png)
 
 - **Four views** — matrix or list, with or without domain grouping.
 - **Eisenhower quadrants** — Do now / Schedule / Delegate / Eliminate.
@@ -25,11 +25,11 @@ Detailed Russian guide: [USER_GUIDE.md](USER_GUIDE.md).
 
 1. Download `main.js`, `manifest.json` and `styles.css` from the latest release.
 2. Put them into `<vault>/.obsidian/plugins/task-matrix-eisenhower/`.
-3. Enable **Task Matrix** in *Settings → Community plugins*.
+3. Enable **Auto Eisenhower Matrix** in *Settings → Community plugins*.
 
 ## Getting started
 
-1. Set **Tasks root folder** in *Settings → Task Matrix → General* (for example `Tasks`).
+1. Set **Tasks root folder** in *Settings → Auto Eisenhower Matrix → General* (for example `Tasks`).
 2. Create a folder per domain inside it, for example `Tasks/Work`. Domains are just folders; there is no separate domain editor.
 3. Add tasks — run **Add task**, press **New task** in the dashboard, or use **Insert list item** in a list file.
 
@@ -72,7 +72,7 @@ Parameter names are accepted in English and Russian. The language of a list file
 
 | Command | What it does |
 | --- | --- |
-| Open dashboard | Opens or focuses the Task Matrix view |
+| Open dashboard | Opens or focuses the Auto Eisenhower Matrix view |
 | Open completed | Opens the dashboard on the Completed tab |
 | Add task | Creates a task note or a list item |
 | Insert list item | Inserts a checkbox item with task parameters at the cursor |

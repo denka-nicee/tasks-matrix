@@ -128,7 +128,7 @@ async function readListFile(
 		failed.add(raw.path);
 		if (!reportedReadErrors.has(raw.path)) {
 			reportedReadErrors.add(raw.path);
-			console.error(`Task Matrix: failed to read ${raw.path}`, error);
+			console.error(`Auto Eisenhower Matrix: failed to read ${raw.path}`, error);
 		}
 	}
 }

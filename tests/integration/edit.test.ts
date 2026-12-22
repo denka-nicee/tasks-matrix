@@ -393,8 +393,8 @@ describe('open-field-reference — справочник полей (§7.10, FR-1
 
 		await openFieldReference(app, makeSettings());
 
-		expect(createdPath).toBe('Tasks/_Task Matrix Fields.md');
-		expect(createdContent).toContain('# Task Matrix field reference');
+		expect(createdPath).toBe('Tasks/_Auto Eisenhower Matrix Fields.md');
+		expect(createdContent).toContain('# Auto Eisenhower Matrix field reference');
 		expect(createdContent).toContain('| Key | Label (EN) | Label (RU) |');
 		expect(createdContent).toContain('| priority |');
 		expect(createdContent).toContain('Priority /');
@@ -412,7 +412,7 @@ describe('open-field-reference — справочник полей (§7.10, FR-1
 	it('перезаписывает существующий файл на языке интерфейса', async () => {
 		const app = new App();
 		const vault = asMockVault(app.vault);
-		const path = 'Tasks/_Task Matrix Fields.md';
+		const path = 'Tasks/_Auto Eisenhower Matrix Fields.md';
 		vault.abstractFileByPath.set(path, file(path));
 		let modifiedPath: string | undefined;
 		let modifiedContent: string | undefined;
@@ -426,7 +426,7 @@ describe('open-field-reference — справочник полей (§7.10, FR-1
 
 		await openFieldReference(app, makeSettings());
 		expect(modifiedPath).toBe(path);
-		expect(modifiedContent).toContain('# Task Matrix field reference');
+		expect(modifiedContent).toContain('# Auto Eisenhower Matrix field reference');
 		expect(modifiedContent).not.toContain('old content');
 
 		// Повторная генерация берёт новые значения из настроек и заменяет файл.

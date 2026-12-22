@@ -84,7 +84,7 @@ export function createDescriptionLoader(
 					return text;
 				})
 				.catch((error: unknown) => {
-					console.error(`Task Matrix: failed to read description ${path}`, error);
+					console.error(`Auto Eisenhower Matrix: failed to read description ${path}`, error);
 					return undefined;
 				})
 				.finally(() => {

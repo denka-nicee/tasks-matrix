@@ -99,7 +99,7 @@ export class TaskStore {
 				// Битая запись не должна ронять вид (§7.13): файл пропускается.
 				if (!reportedParseErrors.has(raw.path)) {
 					reportedParseErrors.add(raw.path);
-					console.error(`Task Matrix: failed to parse ${raw.path}`, error);
+					console.error(`Auto Eisenhower Matrix: failed to parse ${raw.path}`, error);
 				}
 				continue;
 			}

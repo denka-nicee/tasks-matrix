@@ -4,7 +4,7 @@
 
 ## Что проверялось
 
-Задача `T011` (фича Task Matrix) против DoD и спеки `Docs/taskMatrixDocs/roadmap/01-task-matrix.md` (§7.9, FR-15, FR-17, NFR-3, NFR-4).
+Задача `T011` (фича Auto Eisenhower Matrix) против DoD и спеки `Docs/taskMatrixDocs/roadmap/01-task-matrix.md` (§7.9, FR-15, FR-17, NFR-3, NFR-4).
 Владеемые пути: `src/data/write-note.ts`, `tests/integration/write-frontmatter.test.ts`.
 
 ## Команда и результат

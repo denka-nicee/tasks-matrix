@@ -1,5 +1,5 @@
 /**
- * Рендер дашборда Task Matrix (§7.8).
+ * Рендер дашборда Auto Eisenhower Matrix (§7.8).
  *
  * - DOM через Obsidian-хелперы `createEl`/`setText`/`createFragment` (в рантайме);
  * - в тестах (jsdom) — нативный DOM с тем же результатом;

@@ -4,7 +4,7 @@
 
 ## Что проверялось
 
-Задача `T012` (фича Task Matrix) против DoD и спеки `Docs/taskMatrixDocs/roadmap/01-task-matrix.md` (§7.9 пункт списка, FR-23, FR-15, NFR-3, NFR-4, NFR-5).
+Задача `T012` (фича Auto Eisenhower Matrix) против DoD и спеки `Docs/taskMatrixDocs/roadmap/01-task-matrix.md` (§7.9 пункт списка, FR-23, FR-15, NFR-3, NFR-4, NFR-5).
 Владеемые пути: `src/core/ids.ts`, `src/data/write-list.ts`, `tests/integration/write-list.test.ts`.
 
 Прод-код не изменялся. Добавлены/дополнены только тесты:

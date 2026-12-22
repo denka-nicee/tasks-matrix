@@ -1,5 +1,5 @@
 /**
- * Pure calendar-date helpers for Task Matrix (§6.5, §7.4, §7.5).
+ * Pure calendar-date helpers for Auto Eisenhower Matrix (§6.5, §7.4, §7.5).
  * All dates are local calendar dates; time components are ignored.
  * This module imports nothing from Obsidian or Node.
  */

@@ -54,7 +54,7 @@ function installWorkspaceLeafSupport(app: App): WorkspaceLeaf {
 function createPlugin(app: App): TaskMatrixPlugin {
 	const manifest: PluginManifest = {
 		id: 'task-matrix',
-		name: 'Task Matrix',
+		name: 'Auto Eisenhower Matrix',
 		version: '0.1.0',
 		author: 'test',
 		minAppVersion: '1.13.0',
@@ -116,7 +116,7 @@ describe('plugin — подключение (§6.5, FR-22)', () => {
 		const view = registeredViews.get('task-matrix-view')!(fakeLeaf);
 		expect(view).toBeInstanceOf(TaskMatrixView);
 		expect(view.getViewType()).toBe('task-matrix-view');
-		expect(view.getDisplayText()).toBe('Task Matrix');
+		expect(view.getDisplayText()).toBe('Auto Eisenhower Matrix');
 	});
 
 	it('onload регистрирует команду open-dashboard', async () => {

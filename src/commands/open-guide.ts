@@ -1,7 +1,7 @@
 /**
  * Команда «Открыть инструкцию» (§7.10).
  *
- * Создаёт/перезаписывает `<root>/_Task Matrix.md`: как заводятся домены,
+ * Создаёт/перезаписывает `<root>/_Auto Eisenhower Matrix.md`: как заводятся домены,
  * что означают квадранты, как ставить приоритет и трудозатраты, форматы
  * заметки и пункта списка, ручной порядок.
  */
@@ -12,7 +12,7 @@ import type { App } from 'obsidian';
 import type { TaskMatrixSettings } from '../model/types.js';
 import { getLocale } from '../i18n/index.js';
 
-const FILE_NAME = '_Task Matrix.md';
+const FILE_NAME = '_Auto Eisenhower Matrix.md';
 
 function normalizeRoot(root: string): string {
 	return root.replace(/^\/+|\/+$/g, '');
@@ -23,7 +23,7 @@ function buildGuide(settings: TaskMatrixSettings): string {
 	const root = normalizeRoot(settings.tasksRoot) || 'Tasks';
 	if (ru) {
 		return [
-			'# Task Matrix — инструкция',
+			'# Auto Eisenhower Matrix — инструкция',
 			'',
 			`Все задачи живут в папке \`${root}\`. Вложенность папок задаёт домены и поддомены.`,
 			'',
@@ -78,7 +78,7 @@ function buildGuide(settings: TaskMatrixSettings): string {
 		].join('\n');
 	}
 	return [
-		'# Task Matrix — guide',
+		'# Auto Eisenhower Matrix — guide',
 		'',
 		`All tasks live under \`${root}\`. Folder depth defines domains and subdomains.`,
 		'',

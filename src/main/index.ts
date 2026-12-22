@@ -1,5 +1,5 @@
 /**
- * Точка входа плагина Task Matrix (§6.5, FR-22, NFR-1, NFR-10).
+ * Точка входа плагина Auto Eisenhower Matrix (§6.5, FR-22, NFR-1, NFR-10).
  *
  * `onload`:
  *   - загружает настройки (`loadSettings`, T003);
@@ -230,7 +230,7 @@ export default class TaskMatrixPlugin extends Plugin {
 				this.refreshViews();
 			}
 		} catch (error) {
-			console.error(`Task Matrix: failed to apply template to ${file.path}`, error);
+			console.error(`Auto Eisenhower Matrix: failed to apply template to ${file.path}`, error);
 		}
 	}
 

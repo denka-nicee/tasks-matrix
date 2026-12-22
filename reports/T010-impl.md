@@ -24,7 +24,7 @@
 
 **`tests/integration/plugin.test.ts` (новый)** — интеграционный тест с мок workspace:
 
-- `onload` регистрирует вид (`task-matrix-view` → `TaskMatrixView`, `getDisplayText()` = 'Task Matrix'), команду `open-dashboard` (имя 'Open dashboard'), ribbon `layout-grid`.
+- `onload` регистрирует вид (`task-matrix-view` → `TaskMatrixView`, `getDisplayText()` = 'Auto Eisenhower Matrix'), команду `open-dashboard` (имя 'Open dashboard'), ribbon `layout-grid`.
 - `onload` инициализирует настройки/i18n и подписывается на `vault`/`metadataCache` `change`.
 - `open-dashboard`: лист создаётся/берётся, `setViewState({ type: 'task-matrix-view' })`, `revealLeaf(leaf)`, `refresh()` вида вызывается.
 - отложенное представление: `refresh()` не вызывается, если `leaf.view` не `TaskMatrixView`.
