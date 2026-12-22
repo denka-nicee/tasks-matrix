@@ -162,10 +162,10 @@ weight: 1
 | Open completed | Открыть дашборд на вкладке «Завершённые» |
 | Add task | Форма создания задачи |
 | Insert list item | Вставить пункт списка с параметрами в текущем файле |
-| Open guide | Создать/перезаписать `_Task Matrix.md` с этой инструкцией |
+| Open guide | Создать/перезаписать `_Auto Eisenhower Matrix.md` с этой инструкцией |
 | Make task | Превратить открытую заметку в задачу; файл вне корня переносится в корень задач |
 | Insert properties | Добавить отсутствующие ключи задачи в frontmatter |
-| Open field reference | Создать `_Task Matrix Fields.md` со всеми ключами |
+| Open field reference | Создать `_Auto Eisenhower Matrix Fields.md` со всеми ключами |
 
 При вводе параметра списка (`Priority:`, `Effort:`, `Energy:`, `Due:`, `Subdomain:` и русские алиасы) Obsidian предлагает допустимые значения.
 

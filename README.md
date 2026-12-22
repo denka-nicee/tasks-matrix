@@ -33,7 +33,7 @@ Detailed Russian guide: [USER_GUIDE.md](USER_GUIDE.md).
 2. Create a folder per domain inside it, for example `Tasks/Work`. Domains are just folders; there is no separate domain editor.
 3. Add tasks — run **Add task**, press **New task** in the dashboard, or use **Insert list item** in a list file.
 
-New notes created inside the tasks root automatically get the task frontmatter (`type`, `status`, `priority`, `due`, `effort`, `energy`, `subdomain`). Run **Open guide** to write `_Task Matrix.md` with the full explanation.
+New notes created inside the tasks root automatically get the task frontmatter (`type`, `status`, `priority`, `due`, `effort`, `energy`, `subdomain`). Run **Open guide** to write `_Auto Eisenhower Matrix.md` with the full explanation.
 
 ### Task as a note
 
@@ -76,10 +76,10 @@ Parameter names are accepted in English and Russian. The language of a list file
 | Open completed | Opens the dashboard on the Completed tab |
 | Add task | Creates a task note or a list item |
 | Insert list item | Inserts a checkbox item with task parameters at the cursor |
-| Open guide | Writes `_Task Matrix.md` with setup, quadrants and formats |
+| Open guide | Writes `_Auto Eisenhower Matrix.md` with setup, quadrants and formats |
 | Make task | Converts the active note into a task and moves it into the tasks root |
 | Insert properties | Adds missing task keys to the active file's frontmatter |
-| Open field reference | Writes `_Task Matrix Fields.md` with every supported key |
+| Open field reference | Writes `_Auto Eisenhower Matrix Fields.md` with every supported key |
 
 ## Settings
 
