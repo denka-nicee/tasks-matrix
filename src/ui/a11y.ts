@@ -49,17 +49,21 @@ export function bindEscapeClose(container: HTMLElement, onClose: () => void): ()
 	return () => container.removeEventListener('keydown', handler);
 }
 
-/** Close when pointerdown happens outside container; returns cleanup. */
+/**
+ * Close when pointerdown happens outside container; returns cleanup.
+ * Pointerdown inside a select/input/label never closes: in the card menu
+ * that is the interaction with the native dropdown itself (P2-5).
+ */
 export function bindOutsideClose(
 	container: HTMLElement,
 	onClose: () => void,
 	doc: Document = document,
 ): () => void {
 	const handler = (event: MouseEvent): void => {
-		const target = event.target as Node | null;
-		if (target && !container.contains(target)) {
-			onClose();
-		}
+		const target = event.target as HTMLElement | null;
+		if (!target) return;
+		if (typeof target.closest === 'function' && target.closest('select, input, label')) return;
+		if (!container.contains(target)) onClose();
 	};
 	doc.addEventListener('pointerdown', handler, true);
 	return () => doc.removeEventListener('pointerdown', handler, true);

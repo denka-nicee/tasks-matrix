@@ -8,6 +8,7 @@
  */
 
 import { t } from '../i18n/index.js';
+import { bindDialog } from './overlay.js';
 
 const PREFIX = 'task-matrix';
 const XHTML = 'http://www.w3.org/1999/xhtml';
@@ -61,18 +62,18 @@ export function promptText(options: PromptOptions): Promise<string | null> {
 		form.append(label, input, buttons);
 		overlay.append(form);
 
-		const onKey = (event: KeyboardEvent): void => {
-			if (event.key === 'Escape') {
-				event.preventDefault();
-				close(null);
-			}
-		};
-
+		let closed = false;
+		let detach: () => void = () => undefined;
 		function close(value: string | null): void {
-			doc.removeEventListener('keydown', onKey, true);
+			if (closed) return;
+			closed = true;
+			detach();
 			overlay.remove();
 			resolve(value);
 		}
+		// Ловушка Tab, Escape только для верхнего диалога, возврат фокуса
+		// инициатору (T023): prompt открывается поверх формы в том же стеке.
+		detach = bindDialog(doc, overlay, () => close(null));
 
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();
@@ -80,7 +81,6 @@ export function promptText(options: PromptOptions): Promise<string | null> {
 			close(value === '' ? null : value);
 		});
 		cancel.addEventListener('click', () => close(null));
-		doc.addEventListener('keydown', onKey, true);
 
 		doc.body.appendChild(overlay);
 		input.focus();

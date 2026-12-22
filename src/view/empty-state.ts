@@ -2,7 +2,7 @@
  * Пустые состояния вида (§7.13).
  *
  * - нет корня задач → подсказка, где задать `tasksRoot`;
- * - нет задач → подсказка и кнопка «+» (создание задачи).
+ * - нет задач → подсказка и кнопка «Новая задача» (создание задачи).
  *
  * Собирается через `createEl` без `innerHTML`; классы `task-matrix-*`.
  */
@@ -36,8 +36,12 @@ export function renderEmptyState(
 	empty.appendChild(createEl('p', { cls: `${PREFIX}-empty-hint`, text: t('view.empty.hint') }));
 	const add = createEl('button', {
 		cls: `${PREFIX}-button-add`,
-		attr: { type: 'button', 'aria-label': t('panel.button.add'), title: t('panel.button.add') },
-		text: t('panel.button.add'),
+		attr: {
+			type: 'button',
+			'aria-label': t('panel.button.new-task'),
+			title: t('panel.button.new-task'),
+		},
+		text: t('panel.button.new-task'),
 	});
 	add.addEventListener('click', () => options.onAdd?.());
 	empty.appendChild(add);

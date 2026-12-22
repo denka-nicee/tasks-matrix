@@ -12,6 +12,7 @@ import type { Task } from '../model/types.js';
 import { t, getLocale, type I18nKey } from '../i18n/index.js';
 import { formatDate, parseDate } from '../core/dates.js';
 import { formatEffort } from '../core/effort.js';
+import { setIcon } from 'obsidian';
 import { bindLongPress, setIconButtonA11y } from './a11y.js';
 
 const PREFIX = 'task-matrix';
@@ -20,7 +21,7 @@ export interface CardActions {
 	onToggle?: (task: Task) => void;
 	onOpenLink?: (task: Task) => void;
 	onOpenSource?: (task: Task) => void;
-	/** Открыть меню действий задачи (кнопка «⋯», правый клик, long-press). */
+	/** Открыть меню действий задачи (кнопка «Действия», правый клик, long-press). */
 	onMenu?: (task: Task, anchor: HTMLElement) => void;
 	/** Ленивая подгрузка описания при наведении/фокусе (§7.12). */
 	onHover?: (task: Task, card: HTMLElement) => void;
@@ -48,6 +49,8 @@ export function renderTaskCard(
 ): HTMLElement {
 	const { id, displayTitle, source, filePath, line, quadrant, quadrantSource, boost, description, subtasks, status } = task;
 
+	// listitem — только внутри role="list" (P2-4); такие контейнеры во всех режимах ставит render.ts.
+	const inList = container.closest('[role="list"]') !== null;
 	const card = createDiv({
 		cls: `${PREFIX}-card${status === 'done' || status === 'canceled' ? ` ${PREFIX}-card--done` : ''}`,
 		attr: {
@@ -55,6 +58,7 @@ export function renderTaskCard(
 			'data-source': source,
 			'data-quadrant': quadrant,
 			'data-status': status,
+			...(inList ? { role: 'listitem' } : {}),
 		},
 	});
 
@@ -83,7 +87,8 @@ export function renderTaskCard(
 		attr: {
 			href: task.linkPath ?? task.filePath,
 			...(line !== undefined ? { 'data-line': String(line) } : {}),
-			...(description ? { title: description } : {}),
+			// Полное название всегда в title (P2-10); описание — второй строкой.
+			title: description ? `${displayTitle}\n${description}` : displayTitle,
 		},
 		text: displayTitle,
 	});
@@ -197,8 +202,8 @@ export function renderTaskCard(
 			'data-file': filePath,
 			...(line !== undefined ? { 'data-line': String(line) } : {}),
 		},
-		text: '↗',
 	});
+	setIcon(sourceButton, 'external-link');
 	setIconButtonA11y(sourceButton, t('card.button.source'));
 	if (actions.onOpenSource) {
 		sourceButton.addEventListener('click', (event) => {
@@ -211,8 +216,8 @@ export function renderTaskCard(
 	const menuButton = createEl('button', {
 		cls: `${PREFIX}-icon-button`,
 		attr: { type: 'button', 'data-action': 'menu' },
-		text: '⋯',
 	});
+	setIcon(menuButton, 'more-horizontal');
 	setIconButtonA11y(menuButton, t('card.button.menu'), { hasPopup: 'menu' });
 	if (actions.onMenu) {
 		menuButton.addEventListener('click', (event) => {

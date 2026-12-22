@@ -192,7 +192,7 @@ describe('dashboard — панель и карточка', () => {
 		expect(card.querySelector('.task-matrix-checkbox')).not.toBeNull();
 		expect(card.querySelector('.task-matrix-title')?.textContent).toBe('Card task');
 		expect(card.querySelector('.task-matrix-title')?.getAttribute('href')).toBe('Tasks/Work/Linked.md');
-		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBe('Описание задачи');
+		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBe('Card task\nОписание задачи');
 		expect(card.querySelector('.task-matrix-chip--domain')?.textContent).toBe('Work');
 		expect(
 			card.querySelector('.task-matrix-chip--priority .task-matrix-chip-value')?.textContent,
