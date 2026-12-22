@@ -111,10 +111,15 @@ export function renderPanel(
 	]);
 
 	// «Сбросить» присутствует всегда: в авторежиме неактивна, иначе раскладка
-	// панели смещается при переключении «Авто»/«Ручной» (P3-4).
+	// панели смещается при переключении «Авто»/«Ручной» (P3-4). На мобильных
+	// в авторежиме кнопка скрыта (P1-15).
 	const reset = createEl('button', {
 		cls: `${PREFIX}-button-reset-order`,
-		attr: { type: 'button', 'aria-label': t('panel.button.reset-order') },
+		attr: {
+			type: 'button',
+			'aria-label': t('panel.button.reset-order'),
+			...(state.manualOrder ? {} : { 'data-auto-mode': 'true' }),
+		},
 		text: t('panel.button.reset-order'),
 	});
 	(reset as HTMLButtonElement).disabled = !state.manualOrder;

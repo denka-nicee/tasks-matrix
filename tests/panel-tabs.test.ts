@@ -85,6 +85,7 @@ describe('панель — кнопка «Сбросить» всегда на �
 		expect(reset).not.toBeNull();
 		expect(reset.disabled).toBe(true);
 		expect(reset.hasAttribute('disabled')).toBe(true);
+		expect(reset.hasAttribute('data-auto-mode')).toBe(true);
 	});
 
 	it('в ручном режиме активна и вызывает onResetOrder', () => {
@@ -95,6 +96,7 @@ describe('панель — кнопка «Сбросить» всегда на �
 		const reset = root.querySelector('.task-matrix-button-reset-order') as HTMLButtonElement;
 		expect(reset).not.toBeNull();
 		expect(reset.disabled).toBe(false);
+		expect(reset.hasAttribute('data-auto-mode')).toBe(false);
 		reset.click();
 		expect(onResetOrder).toHaveBeenCalledTimes(1);
 	});

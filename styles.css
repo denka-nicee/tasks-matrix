@@ -894,6 +894,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 
 	.task-matrix-panel {
 		flex-direction: column;
+		flex-wrap: nowrap;
 		align-items: stretch;
 	}
 
@@ -956,6 +957,66 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		width: 44px;
 		height: 44px;
 		flex-basis: 44px;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Мобильная раскладка панели (< 720 px ширины вида): компактно,       */
+/* по 2 группы в ряд. Контейнер вида, а не окно — одинаково работает  */
+/* в узкой панели на десктопе и в WebView на телефоне.                 */
+/* ------------------------------------------------------------------ */
+
+@container task-matrix-view (max-width: 719px) {
+	.task-matrix-panel {
+		flex-direction: row;
+		flex-wrap: wrap;
+		width: 100%;
+		gap: 6px;
+	}
+
+	.task-matrix-segmented {
+		width: auto;
+		flex: 1 1 45%;
+		min-width: 0;
+	}
+
+	.task-matrix-segment {
+		flex: 1;
+		min-height: 32px;
+		padding: 0 6px;
+		font-size: var(--font-ui-small);
+	}
+
+	.task-matrix-button-reset-order {
+		flex: 1 1 45%;
+		min-height: 32px;
+	}
+
+	.task-matrix-tabs {
+		width: auto;
+		flex: 1 1 100%;
+		margin-left: 0;
+		justify-content: center;
+	}
+
+	.task-matrix-tab {
+		flex: 1;
+		min-height: 32px;
+		font-size: var(--font-ui-small);
+	}
+
+	.task-matrix-button-add {
+		width: auto;
+		flex: 1 1 100%;
+		justify-content: center;
+		min-height: 40px;
+		margin: 0;
+		font-size: var(--font-ui-small);
+	}
+
+	/* «Сбросить» в авторежиме на мобильных не нужен. */
+	.task-matrix-button-reset-order[data-auto-mode] {
+		display: none !important;
 	}
 }
 
