@@ -33,7 +33,7 @@ describe('i18n — t() substitution (§7.11)', () => {
 		setLocale('en');
 		expect(t('view.title')).toBe('Auto Eisenhower Matrix');
 		setLocale('ru');
-		expect(t('view.title')).toBe('Матрица задач');
+		expect(t('view.title')).toBe('Автоматическая матрица Эйзенхауэра');
 		setLocale('en');
 	});
 
