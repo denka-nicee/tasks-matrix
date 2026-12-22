@@ -89,6 +89,7 @@ export const en = {
 	'panel.order.auto': 'Auto',
 	'panel.order.manual': 'Manual',
 	'panel.button.reset-order': 'Reset',
+	'panel.button.filters': 'Filters',
 	'notice.order-reset': 'Manual order cleared',
 	'panel.toggle.quadrants': 'Quadrants',
 	'panel.toggle.group-by-domain': 'Group by domain',

@@ -297,6 +297,8 @@ export function renderDashboard(
 		cardActions?: DashboardActions;
 		/** Рендер вкладки «Завершённые» (модуль `completed-tab.ts`). */
 		completedRenderer?: (content: HTMLElement) => void;
+		/** Фильтры панели развёрнуты (на узком экране; по умолчанию свёрнуты). */
+		panelExpanded?: boolean;
 	},
 ): void {
 	container.replaceChildren();
@@ -304,12 +306,18 @@ export function renderDashboard(
 	const actions = params.cardActions ?? {};
 
 	// Панель управления.
-	const panel = createDiv({ cls: `${PREFIX}-panel` });
+	const panelHost = createDiv();
 	const isDone = (task: Task): boolean => task.status === 'done' || task.status === 'canceled';
-	renderPanel(panel, params.state, params.panelActions, {
-		active: params.tasks.filter((task) => !isDone(task)).length,
-		completed: params.tasks.filter((task) => isDone(task)).length,
-	});
+	const panel = renderPanel(
+		panelHost,
+		params.state,
+		params.panelActions,
+		{
+			active: params.tasks.filter((task) => !isDone(task)).length,
+			completed: params.tasks.filter((task) => isDone(task)).length,
+		},
+		params.panelExpanded ?? false,
+	);
 	fragment.appendChild(panel);
 
 	// Содержимое.

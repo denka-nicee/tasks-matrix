@@ -55,6 +55,8 @@ export class TaskMatrixView extends ItemView {
 	private readonly persist?: () => void;
 	private state: ViewState;
 	private unsubscribe?: () => void;
+	/** Фильтры панели развёрнуты на узком экране (несохраняемое UI-состояние). */
+	private panelExpanded = false;
 
 	/** Задачи последней сборки — источник порядка для «Выше»/«Ниже». */
 	private tasks: Task[] = [];
@@ -127,7 +129,12 @@ export class TaskMatrixView extends ItemView {
 			tasks,
 			state: this.state,
 			hasRoot: !!this.settings.tasksRoot,
+			panelExpanded: this.panelExpanded,
 			panelActions: {
+				onTogglePanel: () => {
+					this.panelExpanded = !this.panelExpanded;
+					this.refresh();
+				},
 				onModeChange: (matrix) => {
 					this.state.showQuadrants = matrix;
 					this.settings.view.showQuadrants = matrix;

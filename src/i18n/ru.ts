@@ -89,6 +89,7 @@ export const ru = {
 	'panel.order.auto': 'Авто',
 	'panel.order.manual': 'Ручной',
 	'panel.button.reset-order': 'Сбросить',
+	'panel.button.filters': 'Фильтры',
 	'notice.order-reset': 'Ручной порядок сброшен',
 	'panel.toggle.quadrants': 'Квадранты',
 	'panel.toggle.group-by-domain': 'Группировка по доменам',

@@ -53,6 +53,11 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	box-sizing: border-box;
 }
 
+/* Кнопка-иконка фильтра: видна только на узком экране (см. @container < 900px). */
+.task-matrix-panel-toggle {
+	display: none;
+}
+
 /* Сегментированный переключатель: активный сегмент залит. */
 .task-matrix-segmented {
 	display: inline-flex;
@@ -893,13 +898,60 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	}
 
 	.task-matrix-panel {
-		flex-direction: column;
-		flex-wrap: nowrap;
-		align-items: stretch;
+		flex-direction: row;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
 	}
 
-	.task-matrix-toggles {
-		justify-content: center;
+	/* На узком экране фильтры скрыты за кнопкой «Фильтры»,
+	   чтобы панель не занимала полэкрана. */
+	.task-matrix-panel-toggle {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		flex: 1 1 auto;
+		min-width: 0;
+		min-height: 36px;
+		padding: 0 10px;
+		font-size: var(--font-ui-small);
+		font-weight: 500;
+		color: var(--text-normal);
+		background: var(--background-primary);
+		border: 1px solid var(--background-modifier-border);
+		border-radius: 8px;
+		cursor: pointer;
+	}
+
+	.task-matrix-panel-toggle:hover {
+		background: var(--background-modifier-hover);
+	}
+
+	.task-matrix-panel-toggle svg {
+		width: 16px;
+		height: 16px;
+	}
+
+	.task-matrix-panel-toggle-label {
+		white-space: nowrap;
+		overflow: hidden;
+		text-overflow: ellipsis;
+	}
+
+	.task-matrix-panel-toggle-chevron {
+		display: inline-flex;
+		margin-left: auto;
+		color: var(--text-muted);
+		transition: transform 120ms ease;
+	}
+
+	.task-matrix-panel--expanded .task-matrix-panel-toggle-chevron {
+		transform: rotate(180deg);
+	}
+
+	/* Свёрнуто: видны только «Фильтры» и «Новая задача». */
+	.task-matrix-panel:not(.task-matrix-panel--expanded) > :not(.task-matrix-panel-toggle):not(.task-matrix-button-add) {
+		display: none;
 	}
 
 	.task-matrix-segmented {
@@ -923,10 +975,12 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	}
 
 	.task-matrix-button-add {
-		width: 100%;
+		flex: 0 0 auto;
+		width: auto;
 		justify-content: center;
-		min-height: 44px;
-		margin-top: 4px;
+		min-height: 36px;
+		margin-top: 0;
+		margin-left: 0;
 	}
 
 	.task-matrix-card {
@@ -1007,16 +1061,86 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 
 	.task-matrix-button-add {
 		width: auto;
-		flex: 1 1 100%;
+		flex: 0 0 auto;
 		justify-content: center;
-		min-height: 40px;
+		min-height: 36px;
 		margin: 0;
 		font-size: var(--font-ui-small);
+	}
+
+	/* Развёрнуто: кнопка создания — отдельной строкой во всю ширину. */
+	.task-matrix-panel--expanded .task-matrix-button-add {
+		flex: 1 1 100%;
+		min-height: 40px;
 	}
 
 	/* «Сбросить» в авторежиме на мобильных не нужен. */
 	.task-matrix-button-reset-order[data-auto-mode] {
 		display: none !important;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Ультра-узкий вид (< 300 px ширины вида): каждая группа фильтров    */
+/* отдельной строкой, действия карточки переносятся под текст.        */
+/* ------------------------------------------------------------------ */
+
+@container task-matrix-view (max-width: 299px) {
+	.task-matrix-content {
+		padding: 8px;
+	}
+
+	.task-matrix-panel {
+		padding: 8px 10px;
+	}
+
+	.task-matrix-panel .task-matrix-segmented,
+	.task-matrix-panel .task-matrix-tabs {
+		flex: 1 1 100%;
+	}
+
+	.task-matrix-segment {
+		padding: 0 4px;
+	}
+
+	.task-matrix-tabs {
+		flex-wrap: wrap;
+	}
+
+	.task-matrix-tab {
+		flex: 1 1 auto;
+		min-width: 0;
+		padding: 0 6px;
+		font-size: var(--font-ui-smaller);
+	}
+
+	.task-matrix-card {
+		flex-wrap: wrap;
+		row-gap: 2px;
+	}
+
+	/* min-width заставляет действия переноситься, а не сжимать текст в 0. */
+	.task-matrix-card-body {
+		min-width: 80px;
+	}
+
+	.task-matrix-card-actions {
+		margin-left: auto;
+	}
+
+	.task-matrix-title {
+		overflow-wrap: anywhere;
+	}
+
+	.task-matrix-chip {
+		max-width: 100%;
+		min-width: 0;
+	}
+
+	.task-matrix-chip-value {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 }
 

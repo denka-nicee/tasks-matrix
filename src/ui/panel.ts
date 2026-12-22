@@ -6,8 +6,11 @@
  * Кнопка создания задачи отделена и подписана.
  */
 
+import { setIcon } from 'obsidian';
+
 import { createDiv, createEl, createSpan } from '../view/render.js';
 import type { ViewState } from '../view/state.js';
+import { setIconButtonA11y } from './a11y.js';
 import { t } from '../i18n/index.js';
 
 const PREFIX = 'task-matrix';
@@ -23,6 +26,8 @@ export interface PanelActions {
 	onResetOrder?: () => void;
 	onTab?: (tab: 'active' | 'completed') => void;
 	onAdd?: () => void;
+	/** Свернуть/развернуть фильтры на узком экране (иконка фильтра). */
+	onTogglePanel?: () => void;
 }
 
 export interface PanelCounts {
@@ -65,8 +70,28 @@ export function renderPanel(
 	state: ViewState,
 	actions: PanelActions = {},
 	counts?: PanelCounts,
+	expanded = false,
 ): HTMLElement {
-	const panel = createDiv({ cls: `${PREFIX}-panel` });
+	const panel = createDiv({
+		cls: `${PREFIX}-panel${expanded ? ` ${PREFIX}-panel--expanded` : ''}`,
+	});
+
+	// На узком экране (CSS @container < 900px) фильтры скрыты за этой
+	// кнопкой; на широком — кнопка не показывается.
+	const toggle = createEl('button', {
+		cls: `${PREFIX}-panel-toggle`,
+		attr: { type: 'button' },
+	});
+	setIcon(toggle, 'filter');
+	toggle.appendChild(
+		createSpan({ cls: `${PREFIX}-panel-toggle-label`, text: t('panel.button.filters') }),
+	);
+	const chevron = createSpan({ cls: `${PREFIX}-panel-toggle-chevron` });
+	setIcon(chevron, 'chevron-down');
+	toggle.appendChild(chevron);
+	setIconButtonA11y(toggle, t('panel.button.filters'), { expanded });
+	toggle.addEventListener('click', () => actions.onTogglePanel?.());
+	panel.appendChild(toggle);
 
 	// Режим: матрица / список.
 	renderSegmented(panel, t('panel.mode.label'), [
