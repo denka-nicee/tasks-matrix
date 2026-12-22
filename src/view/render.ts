@@ -13,8 +13,14 @@ import type { Task } from '../model/types.js';
 import type { ViewState } from './state.js';
 import { isCompletedTab, isGroupedByDomain, isMatrix } from './state.js';
 import { renderTaskCard, type CardActions } from '../ui/task-card.js';
-import { renderPanel } from '../ui/panel.js';
-import { renderEmptyState } from './empty-state.js';
+import { renderPanel, type PanelFilterOption, type PanelFilterOptions } from '../ui/panel.js';
+import { renderEmptyState, renderNoResultsState } from './empty-state.js';
+import {
+	EMPTY_FILTER,
+	filterTasks,
+	hasActiveFilters,
+	type FilterState,
+} from './filter.js';
 import { t, type I18nKey } from '../i18n/index.js';
 
 const PREFIX = 'task-matrix';
@@ -287,6 +293,33 @@ function renderList(container: HTMLElement, tasks: Task[], state: ViewState, act
 
 export type DashboardActions = CardActions;
 
+/** Словари для селектов панели; `undefined` — словарь не задан (значение не отсекается). */
+export interface FilterDictionaries {
+	priorities?: PanelFilterOption[];
+	energies?: PanelFilterOption[];
+	domains?: PanelFilterOption[];
+}
+
+/**
+ * Эффективный фильтр (§5.3, п. 7 задачи): значение вне заданного словаря
+ * считается неактивным, чтобы список задач не пустел из-за битого значения.
+ */
+export function resolveEffectiveFilter(
+	filter: FilterState,
+	dicts: FilterDictionaries = {},
+): FilterState {
+	const inDict = (list: PanelFilterOption[] | undefined, value: string | null): string | null => {
+		if (value === null || list === undefined) return value;
+		return list.some((option) => option.id === value) ? value : null;
+	};
+	return {
+		...filter,
+		priority: inDict(dicts.priorities, filter.priority),
+		energy: inDict(dicts.energies, filter.energy),
+		domain: inDict(dicts.domains, filter.domain),
+	};
+}
+
 export function renderDashboard(
 	container: HTMLElement,
 	params: {
@@ -295,47 +328,111 @@ export function renderDashboard(
 		hasRoot: boolean;
 		panelActions?: Parameters<typeof renderPanel>[2];
 		cardActions?: DashboardActions;
-		/** Рендер вкладки «Завершённые» (модуль `completed-tab.ts`). */
-		completedRenderer?: (content: HTMLElement) => void;
-		/** Фильтры панели развёрнуты (на узком экране; по умолчанию свёрнуты). */
+		/** Рендер вкладки «Завершённые» (модуль `completed-tab.ts`); второй аргумент — уже отфильтрованные задачи. */
+		completedRenderer?: (content: HTMLElement, tasks: Task[]) => void;
+		/** Фильтры панели развёрнуты на узком экране (по умолчанию свёрнуты). */
 		panelExpanded?: boolean;
+		/** Поиск и фильтры (§5.3–§5.4); без них поведение прежнее. */
+		filter?: FilterState;
+		filterOptions?: PanelFilterOptions;
+		priorities?: PanelFilterOption[];
+		energies?: PanelFilterOption[];
+		domains?: PanelFilterOption[];
+		onFilterChange?: (patch: Partial<FilterState>) => void;
+		onFilterReset?: () => void;
+		/** Момент «сегодня» для бакетов срока (тесты). */
+		now?: Date;
 	},
 ): void {
 	container.replaceChildren();
 	const fragment = createFragment();
-	const actions = params.cardActions ?? {};
+	const rawActions = params.cardActions ?? {};
 
-	// Панель управления.
+	// Фильтр: явные параметры приоритетнее filterOptions, те — panelActions (§4).
+	const priorities = params.priorities ?? params.filterOptions?.priorities ?? params.panelActions?.priorities;
+	const energies = params.energies ?? params.filterOptions?.energies ?? params.panelActions?.energies;
+	const domains = params.domains ?? params.filterOptions?.domains ?? params.panelActions?.domains;
+	const onFilterChange =
+		params.onFilterChange ?? params.filterOptions?.onFilterChange ?? params.panelActions?.onFilterChange;
+	const onFilterReset =
+		params.onFilterReset ?? params.filterOptions?.onFilterReset ?? params.panelActions?.onFilterReset;
+	const rawFilter = params.filter ?? params.filterOptions?.filter ?? params.panelActions?.filter;
+	const hasFilterFeature =
+		rawFilter !== undefined ||
+		params.filterOptions !== undefined ||
+		params.onFilterChange !== undefined ||
+		params.onFilterReset !== undefined ||
+		params.panelActions?.onFilterChange !== undefined ||
+		params.panelActions?.onFilterReset !== undefined;
+	const effectiveFilter: FilterState | undefined = hasFilterFeature
+		? resolveEffectiveFilter(rawFilter ?? EMPTY_FILTER, { priorities, energies, domains })
+		: undefined;
+	const filterActive = effectiveFilter !== undefined && hasActiveFilters(effectiveFilter);
+	const applyFilter = (list: Task[]): Task[] =>
+		effectiveFilter !== undefined ? filterTasks(list, effectiveFilter, params.now) : list;
+
+	// Пока фильтр активен, ручной порядок недоступен (§5.3.4):
+	// без onDropTask карточки не перетаскиваются и зон вставки нет.
+	const actions: DashboardActions = filterActive ? { ...rawActions, onDropTask: undefined } : rawActions;
+
+	const panelActions: Parameters<typeof renderPanel>[2] = effectiveFilter
+		? {
+				...params.panelActions,
+				filter: effectiveFilter,
+				priorities,
+				energies,
+				domains,
+				onFilterChange,
+				onFilterReset,
+			}
+		: params.panelActions;
+
+	// Панель управления. Счётчики — после фильтрации (§5.3.2).
 	const panelHost = createDiv();
 	const isDone = (task: Task): boolean => task.status === 'done' || task.status === 'canceled';
 	const panel = renderPanel(
 		panelHost,
 		params.state,
-		params.panelActions,
+		panelActions,
 		{
-			active: params.tasks.filter((task) => !isDone(task)).length,
-			completed: params.tasks.filter((task) => isDone(task)).length,
+			active: applyFilter(params.tasks.filter((task) => !isDone(task))).length,
+			completed: applyFilter(params.tasks.filter(isDone)).length,
 		},
+		effectiveFilter
+			? { filter: effectiveFilter, priorities, energies, domains, onFilterChange, onFilterReset }
+			: undefined,
 		params.panelExpanded ?? false,
 	);
 	fragment.appendChild(panel);
 
-	// Содержимое.
+	// Содержимое. Фильтр применяется до раскладки по квадрантам и доменам (§5.3.1).
 	const content = createDiv({ cls: `${PREFIX}-content` });
 
 	if (isCompletedTab(params.state) && params.completedRenderer) {
-		params.completedRenderer(content);
+		const completedAll = params.tasks.filter(isDone);
+		const completedVisible = applyFilter(completedAll);
+		if (filterActive && params.hasRoot && completedVisible.length === 0 && completedAll.length > 0) {
+			renderNoResultsState(content, { onReset: onFilterReset });
+		} else {
+			params.completedRenderer(content, applyFilter(params.tasks));
+		}
 	} else {
 		const completed = (task: Task): boolean => task.status === 'done' || task.status === 'canceled';
-		const tasks = params.tasks.filter(
+		const tabTasks = params.tasks.filter(
 			(task) => (params.state.activeTab === 'completed') === completed(task),
 		);
+		// До фильтрации (§5.3.1): пустой результат ≠ пустой вольт (§5.3.3).
+		const tasks = applyFilter(tabTasks);
 
 		if (tasks.length === 0) {
-			renderEmptyState(content, {
-				hasRoot: params.hasRoot,
-				onAdd: params.panelActions?.onAdd,
-			});
+			if (params.hasRoot && filterActive && tabTasks.length > 0) {
+				renderNoResultsState(content, { onReset: onFilterReset });
+			} else {
+				renderEmptyState(content, {
+					hasRoot: params.hasRoot,
+					onAdd: params.panelActions?.onAdd,
+				});
+			}
 		} else if (isMatrix(params.state)) {
 			const tasksByQuadrant = new Map<string, Task[]>();
 			for (const task of tasks) {

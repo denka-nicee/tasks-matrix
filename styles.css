@@ -166,6 +166,114 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	background: var(--background-modifier-hover);
 }
 
+/* Поиск и фильтры панели (§4, §6): только переменные темы, без анимаций. */
+.task-matrix-search {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 1 1 220px;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+.task-matrix-search-label,
+.task-matrix-filter-field-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.task-matrix-search-input {
+	flex: 1 1 auto;
+	min-width: 0;
+	min-height: 32px;
+	padding: 0 8px;
+	box-sizing: border-box;
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+	background: var(--background-modifier-form-field);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+}
+
+.task-matrix-filter-toggle,
+.task-matrix-filter-reset {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	flex: 0 0 auto;
+	min-height: 32px;
+	padding: 0 10px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-normal);
+	background: transparent;
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 8px;
+	cursor: pointer;
+	white-space: nowrap;
+}
+
+.task-matrix-filter-toggle:hover,
+.task-matrix-filter-reset:hover {
+	background: var(--background-modifier-hover);
+}
+
+.task-matrix-filter-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 9px;
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	line-height: 1;
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+}
+
+.task-matrix-filters {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	flex: 1 1 100%;
+	min-width: 0;
+	box-sizing: border-box;
+}
+
+.task-matrix-filters[hidden] {
+	display: none;
+}
+
+.task-matrix-filter-field {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	flex: 1 1 140px;
+	min-width: 0;
+}
+
+.task-matrix-filter-select {
+	flex: 1 1 auto;
+	width: 100%;
+	min-width: 0;
+	min-height: 32px;
+	box-sizing: border-box;
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+	background: var(--background-modifier-form-field);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+}
+
+.task-matrix-filter-hint {
+	flex: 1 1 100%;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
 /* ------------------------------------------------------------------ */
 /* Содержимое                                                         */
 /* ------------------------------------------------------------------ */
@@ -1166,6 +1274,22 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	.task-matrix-form,
 	.task-matrix-edit-form {
 		width: 100%;
+	}
+
+	.task-matrix-search {
+		flex: 1 1 auto;
+		width: 100%;
+	}
+
+	.task-matrix-search-input,
+	.task-matrix-filter-select,
+	.task-matrix-filter-toggle,
+	.task-matrix-filter-reset {
+		min-height: 36px;
+	}
+
+	.task-matrix-filter-field {
+		flex: 1 1 100%;
 	}
 }
 

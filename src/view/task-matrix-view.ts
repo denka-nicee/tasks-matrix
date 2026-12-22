@@ -26,7 +26,13 @@ import {
 	ensureDomainFolder,
 } from '../data/domains-ops.js';
 import { resetBoost, writeBoost, calculateBoost } from './reorder.js';
-import { renderDashboard, createDiv, createEl } from './render.js';
+import { renderDashboard, createDiv, createEl, resolveEffectiveFilter, type FilterDictionaries } from './render.js';
+import {
+	EMPTY_FILTER,
+	filterTasks,
+	hasActiveFilters,
+	type FilterState,
+} from './filter.js';
 import { renderCompletedTab } from './completed-tab.js';
 import { initialViewState, type ViewState } from './state.js';
 import { renderTaskMenu, type TaskMenuActions } from '../ui/task-menu.js';
@@ -54,6 +60,11 @@ export class TaskMatrixView extends ItemView {
 	private readonly store: TaskStore;
 	private readonly persist?: () => void;
 	private state: ViewState;
+	/**
+	 * Состояние поиска/фильтров (§5.4): живёт только в открытом виде,
+	 * в `settings.view` не пишется и между сессиями не сохраняется.
+	 */
+	private filter: FilterState = { ...EMPTY_FILTER };
 	private unsubscribe?: () => void;
 	/** Фильтры панели развёрнуты на узком экране (несохраняемое UI-состояние). */
 	private panelExpanded = false;
@@ -96,6 +107,7 @@ export class TaskMatrixView extends ItemView {
 	}
 
 	protected async onOpen(): Promise<void> {
+		this.filter = { ...EMPTY_FILTER };
 		setLocale(resolveViewLocale(this.settings.locale));
 		this.contentEl.classList.add('task-matrix-view');
 		await this.render();
@@ -113,6 +125,67 @@ export class TaskMatrixView extends ItemView {
 		void this.render();
 	}
 
+	/** Словари панели из настроек и доменов; домены задач добавляются к найденным папкам. */
+	private filterDictionaries(tasks: Task[] = this.tasks): FilterDictionaries {
+		const labelOf = (kind: 'priority' | 'energy', id: string, defLabel?: string): string => {
+			if (defLabel !== undefined) return defLabel;
+			const key = `value.${kind}.${id}` as I18nKey;
+			const translated = t(key);
+			return translated === key ? id : translated;
+		};
+		let collected: Array<{ id: string; label?: string }> = [];
+		try {
+			collected = collectDomains(this.app, this.settings);
+		} catch {
+			collected = [];
+		}
+		const domains = new Map<string, string>();
+		for (const domain of collected) domains.set(domain.id, domain.label ?? domain.id);
+		for (const task of tasks) {
+			if (!domains.has(task.domain)) domains.set(task.domain, task.domain);
+		}
+		return {
+			priorities: this.settings.priorities.map((def) => ({
+				id: def.id,
+				label: labelOf('priority', def.id, def.label),
+			})),
+			energies: this.settings.energies.map((def) => ({
+				id: def.id,
+				label: labelOf('energy', def.id, def.label),
+			})),
+			domains: [...domains.entries()].map(([id, label]) => ({ id, label })),
+		};
+	}
+
+	/** Фильтр с отсечёнными значениями вне словарей (§5.3, п. 7): они неактивны. */
+	private effectiveFilter(tasks: Task[] = this.tasks): FilterState {
+		return resolveEffectiveFilter(this.filter, this.filterDictionaries(tasks));
+	}
+
+	private isFilterActive(): boolean {
+		return hasActiveFilters(this.effectiveFilter());
+	}
+
+	/** Восстанавливает фокус в поиске/селекте после перерисовки панели от ввода. */
+	private restoreFilterFocus(saved: { kind: 'search' | 'select'; index: number; start: number | null; end: number | null } | null): void {
+		if (!saved) return;
+		const selector =
+			saved.kind === 'search' ? '.task-matrix-search-input' : '.task-matrix-filter-select';
+		const target = this.contentEl.querySelectorAll<HTMLElement>(selector)[saved.index];
+		if (!target) return;
+		target.focus();
+		if (saved.kind === 'search' && saved.start !== null && saved.end !== null) {
+			const input = target as HTMLInputElement;
+			if (typeof input.setSelectionRange === 'function') {
+				try {
+					input.setSelectionRange(saved.start, saved.end);
+				} catch {
+					// jsdom/браузер могут не поддерживать selection у этого типа поля.
+				}
+			}
+		}
+	}
+
 	private async render(): Promise<void> {
 		// Перерисовка уничтожает меню и его кнопку-инициатор: запоминаем задачу,
 		// чтобы после сборки вернуть фокус новой кнопке (или переоткрыть меню
@@ -122,14 +195,45 @@ export class TaskMatrixView extends ItemView {
 		const restoreTaskId = this.menuEl ? (reopen?.taskId ?? this.menuTaskId) : null;
 		const restoreAction = this.menuTriggerAction;
 		this.closeMenu(false);
+		const doc = this.contentEl.ownerDocument;
+		const activeEl = doc?.activeElement;
+		let savedFocus: { kind: 'search' | 'select'; index: number; start: number | null; end: number | null } | null = null;
+		if (activeEl instanceof HTMLInputElement && activeEl.classList.contains('task-matrix-search-input')) {
+			savedFocus = { kind: 'search', index: 0, start: activeEl.selectionStart, end: activeEl.selectionEnd };
+		} else if (activeEl instanceof HTMLSelectElement && activeEl.classList.contains('task-matrix-filter-select')) {
+			const selects = Array.from(this.contentEl.querySelectorAll('.task-matrix-filter-select'));
+			const index = selects.indexOf(activeEl);
+			if (index >= 0) savedFocus = { kind: 'select', index, start: null, end: null };
+		}
+
 		const tasks = await this.store.buildTasks(this.app, this.settings);
 		this.tasks = tasks;
+
+		// Фильтр не сбрасывается событиями хранилища, переключением вкладки
+		// и режимов (§5.4.3–5.4.4); рендер применяет его к новому списку.
+		const dicts = this.filterDictionaries(tasks);
+		const effective = resolveEffectiveFilter(this.filter, dicts);
+		const filterActive = hasActiveFilters(effective);
+		const onFilterChange = (patch: Partial<FilterState>): void => {
+			this.filter = { ...this.filter, ...patch };
+			this.refresh();
+		};
+		const onFilterReset = (): void => {
+			this.filter = { ...EMPTY_FILTER };
+			this.refresh();
+		};
 
 		renderDashboard(this.contentEl, {
 			tasks,
 			state: this.state,
 			hasRoot: !!this.settings.tasksRoot,
 			panelExpanded: this.panelExpanded,
+			filter: effective,
+			priorities: dicts.priorities,
+			energies: dicts.energies,
+			domains: dicts.domains,
+			onFilterChange,
+			onFilterReset,
 			panelActions: {
 				onTogglePanel: () => {
 					this.panelExpanded = !this.panelExpanded;
@@ -156,6 +260,12 @@ export class TaskMatrixView extends ItemView {
 				onResetOrder: () => void this.resetManualOrder(),
 				onTab: (tab) => this.setTab(tab),
 				onAdd: () => this.openCreateForm(),
+				filter: effective,
+				priorities: dicts.priorities,
+				energies: dicts.energies,
+				domains: dicts.domains,
+				onFilterChange,
+				onFilterReset,
 			},
 			cardActions: {
 				onToggle: (task) => void this.toggleStatus(task),
@@ -163,11 +273,14 @@ export class TaskMatrixView extends ItemView {
 				onOpenSource: (task) => void this.openFile(task.filePath, task.line),
 				onMenu: (task, anchor) => this.openMenu(task, anchor),
 				onHover: (task, card) => this.loadDescription(task, card),
-				onDropTask: (draggedId, target, before) => void this.dropTask(draggedId, target, before),
+				// При активном фильтре перетаскивание не стартует (§5.3.4).
+				onDropTask: filterActive
+					? undefined
+					: (draggedId, target, before) => void this.dropTask(draggedId, target, before),
 				onSetPriority: (task, anchor) => this.openPriorityMenu(task, anchor),
 			},
-			completedRenderer: (content) => {
-				renderCompletedTab(content, this.app, tasks, this.state, {
+			completedRenderer: (content, filtered) => {
+				renderCompletedTab(content, this.app, filtered ?? filterTasks(tasks, effective), this.state, {
 					onReturnToWork: () => {
 						this.store.invalidateAll();
 						this.refresh();
@@ -196,6 +309,8 @@ export class TaskMatrixView extends ItemView {
 		} else if (restoreTaskId && !this.focusTaskTrigger(restoreTaskId, restoreAction)) {
 			this.focusViewContainer();
 		}
+
+		this.restoreFilterFocus(savedFocus);
 	}
 
 	/** Переключение вкладки (используется панелью и командой `open-completed`). */
@@ -416,6 +531,17 @@ export class TaskMatrixView extends ItemView {
 		this.menuTaskId = task.id;
 		this.menuTriggerAction = 'menu';
 
+		// Пока фильтр активен, ручной порядок недоступен (§5.3.4).
+		if (this.isFilterActive()) {
+			for (const btn of Array.from(
+				menu.querySelectorAll<HTMLButtonElement>('[data-action="onMoveUp"], [data-action="onMoveDown"]'),
+			)) {
+				btn.disabled = true;
+				btn.setAttribute('aria-disabled', 'true');
+				btn.setAttribute('title', t('panel.filter.manual-order-hint'));
+			}
+		}
+
 		this.menuEl = menu;
 		this.menuCleanup.push(bindEscapeClose(menu, () => this.closeMenu()));
 		this.menuCleanup.push(bindOutsideClose(menu, () => this.closeMenu(), doc));
@@ -596,6 +722,7 @@ export class TaskMatrixView extends ItemView {
 	}
 
 	private async move(task: Task, direction: -1 | 1): Promise<void> {
+		if (this.isFilterActive()) return;
 		const group = this.visualGroup(task);
 		const index = group.findIndex((candidate) => candidate.id === task.id);
 		if (index === -1) return;
@@ -650,6 +777,7 @@ export class TaskMatrixView extends ItemView {
 
 	/** Drag&drop: переносит задачу к цели и включает ручной порядок. */
 	private async dropTask(draggedId: string, target: Task, before: boolean): Promise<void> {
+		if (this.isFilterActive()) return;
 		const dragged = this.tasks.find((candidate) => candidate.id === draggedId);
 		if (dragged === undefined || dragged.id === target.id) return;
 

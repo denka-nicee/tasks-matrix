@@ -193,7 +193,7 @@ describe('панель — кнопка-иконка фильтра (свора�
 
 	it('развёрнутая панель помечена классом и aria-expanded="true"', () => {
 		const root = mount();
-		const panel = renderPanel(root, state(), {}, undefined, true);
+		const panel = renderPanel(root, state(), {}, undefined, undefined, true);
 
 		expect(panel.classList.contains('task-matrix-panel--expanded')).toBe(true);
 		expect(panel.querySelector('.task-matrix-panel-toggle')?.getAttribute('aria-expanded')).toBe('true');
