@@ -55,5 +55,5 @@ jobs:
 
                   gh release create "$tag" \
                     --title="$tag" \
-                    --notes="Task Matrix: Eisenhower matrix and auto-ordered task lists from Markdown notes. Adds unique plugin id, folder-based domains, free-form effort, drag-and-drop manual order, in-app guide and editor suggestions." \
+                    --notes="Auto Eisenhower Matrix: Eisenhower matrix and auto-ordered task lists from Markdown notes. Adds unique plugin id, folder-based domains, free-form effort, drag-and-drop manual order, in-app guide and editor suggestions." \
                     main.js manifest.json ${{ steps.styles.outputs.exists == 'true' && 'styles.css' || '' }}
