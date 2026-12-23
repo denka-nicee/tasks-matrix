@@ -350,7 +350,7 @@ describe('вид — состояние и «+» в форме (FR-11, FR-16)', 
 		expect(persist).toHaveBeenCalledTimes(2);
 	});
 
-	it('«+» у приоритета добавляет значение в селект и сохраняет настройки', async () => {
+	it('«+» у приоритета открывает модал словаря, добавляет значение с весом и сохраняет настройки', async () => {
 		const { app } = createApp();
 		const persist = vi.fn();
 		const { view } = await openView(app, persist);
@@ -365,11 +365,12 @@ describe('вид — состояние и «+» в форме (FR-11, FR-16)', 
 		const addButton = priorityField.querySelector('.task-matrix-form-add') as HTMLButtonElement;
 		addButton.click();
 
-		const prompt = document.querySelector('.task-matrix-prompt')!;
-		expect(prompt).not.toBeNull();
-		const input = prompt.querySelector('.task-matrix-prompt-input') as HTMLInputElement;
-		input.value = 'urgent';
-		prompt.querySelector('form')!.dispatchEvent(new Event('submit', { cancelable: true }));
+		expect(document.querySelector('.task-matrix-dictionary-modal')).not.toBeNull();
+		(document.getElementById('task-matrix-dictionary-priorities-label') as HTMLInputElement).value =
+			'Urgent';
+		(document.getElementById('task-matrix-dictionary-priorities-value') as HTMLInputElement).value =
+			'30';
+		(document.querySelector('.task-matrix-modal-submit') as HTMLButtonElement).click();
 		await flush();
 
 		const select = priorityField.querySelector(
@@ -377,6 +378,7 @@ describe('вид — состояние и «+» в форме (FR-11, FR-16)', 
 		) as HTMLSelectElement;
 		const option = Array.from(select.options).find((candidate) => candidate.value === 'urgent');
 		expect(option).toBeDefined();
+		expect(option?.textContent).toBe('Urgent');
 		expect(select.value).toBe('urgent');
 		expect(persist).toHaveBeenCalled();
 		form.remove();

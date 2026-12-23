@@ -85,7 +85,6 @@ describe('T024 verify: словарь настроек', () => {
 			expect(el).not.toBeNull();
 			return el as HTMLInputElement;
 		};
-		byId('id').value = 'high2';
 		byId('value').value = '10';
 		byId('label').value = 'High2';
 		(doc.querySelector('.task-matrix-modal-submit') as HTMLElement).click();
@@ -125,11 +124,11 @@ describe('T024 verify: словарь настроек', () => {
 		expect(document.querySelector('.task-matrix-modal')).not.toBeNull();
 	});
 
-	it('подписи в energies: for/id на месте для всех трёх полей', () => {
+	it('подписи в energies: for/id на месте для обоих полей', () => {
 		const { tab } = createTab();
 		openDictionary(tab, 'energies');
 
-		for (const suffix of ['id', 'value', 'label']) {
+		for (const suffix of ['label', 'value']) {
 			const expectedId = `task-matrix-dictionary-energies-${suffix}`;
 			const input = document.getElementById(expectedId);
 			expect(input?.tagName).toBe('INPUT');
@@ -139,13 +138,13 @@ describe('T024 verify: словарь настроек', () => {
 		}
 	});
 
-	it('ошибка: пустой id — role=alert с текстом, диалог открыт, фокус на поле id', () => {
+	it('ошибка: пустое название — role=alert с текстом, диалог открыт, фокус на поле названия', () => {
 		const { tab, plugin } = createTab();
 		const before = plugin.settings.priorities.length;
 		openDictionary(tab, 'priorities');
 
-		const idInput = document.getElementById(
-			'task-matrix-dictionary-priorities-id',
+		const labelInput = document.getElementById(
+			'task-matrix-dictionary-priorities-label',
 		) as HTMLInputElement;
 		(document.querySelector('.task-matrix-modal-submit') as HTMLElement).click();
 
@@ -153,7 +152,7 @@ describe('T024 verify: словарь настроек', () => {
 		expect(error?.getAttribute('role')).toBe('alert');
 		expect(error?.textContent?.trim()).not.toBe('');
 		expect(document.querySelector('.task-matrix-overlay')).not.toBeNull();
-		expect(document.activeElement).toBe(idInput);
+		expect(document.activeElement).toBe(labelInput);
 		expect(plugin.settings.priorities).toHaveLength(before);
 	});
 
@@ -162,7 +161,7 @@ describe('T024 verify: словарь настроек', () => {
 		openDictionary(tab, 'priorities');
 
 		const first = document.getElementById(
-			'task-matrix-dictionary-priorities-id',
+			'task-matrix-dictionary-priorities-label',
 		) as HTMLInputElement;
 		const submit = document.querySelector('.task-matrix-modal-submit') as HTMLElement;
 		submit.focus();
@@ -195,7 +194,6 @@ describe('T024 verify: словарь настроек', () => {
 		openDictionary(tab, 'energies');
 		const byId = (suffix: string): HTMLInputElement =>
 			document.getElementById(`task-matrix-dictionary-energies-${suffix}`) as HTMLInputElement;
-		byId('id').value = 'focus';
 		byId('value').value = '5';
 		byId('label').value = 'Focus';
 		(document.querySelector('.task-matrix-modal-submit') as HTMLElement).click();

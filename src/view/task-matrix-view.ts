@@ -36,7 +36,7 @@ import {
 import { renderCompletedTab } from './completed-tab.js';
 import { initialViewState, type ViewState } from './state.js';
 import { renderTaskMenu, type TaskMenuActions } from '../ui/task-menu.js';
-import { openTaskForm } from '../ui/task-form.js';
+import { openTaskForm, type TaskFormAddKind, type TaskFormAddValue } from '../ui/task-form.js';
 import { openEditForm } from '../ui/edit-form.js';
 import { TaskPreviewPopover } from '../ui/preview-popover.js';
 import { flattenInlineMarkup } from '../ui/task-card.js';
@@ -871,18 +871,18 @@ export class TaskMatrixView extends ItemView {
 
 	/** «+» в форме создания: значение сразу попадает в настройки/домены (§7.10). */
 	private async addDictionaryValue(
-		kind: 'priority' | 'energy' | 'domain' | 'subdomain',
-		value: string,
+		kind: TaskFormAddKind,
+		value: TaskFormAddValue,
 		domain?: string,
 	): Promise<void> {
-		if (kind === 'domain') {
+		if (kind === 'domain' && typeof value === 'string') {
 			await ensureDomainFolder(this.app, this.settings, value);
 			this.store.invalidateAll();
-		} else if (kind === 'subdomain' && domain) {
+		} else if (kind === 'subdomain' && domain && typeof value === 'string') {
 			await addSubdomainToDomain(this.app, this.settings, domain, value);
 			this.store.invalidateAll();
-		} else if (kind !== 'subdomain') {
-			addDictionaryEntry(this.settings, kind, value);
+		} else if (kind === 'priority' || kind === 'energy') {
+			if (typeof value !== 'string') addDictionaryEntry(this.settings, kind, value);
 		}
 		this.persist?.();
 	}

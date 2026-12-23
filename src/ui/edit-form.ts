@@ -22,6 +22,8 @@ import { t, type I18nKey } from '../i18n/index.js';
 import type { Status, Task, TaskMatrixSettings } from '../model/types.js';
 import { writeNote, type TaskFields } from '../data/write-note.js';
 import { writeListItem, type ListItemChanges } from '../data/write-list.js';
+import { collectSubdomains } from '../data/domains-ops.js';
+import { dictionaryEntryLabel } from '../settings/dictionaries.js';
 import { parseList } from '../core/parse-list.js';
 import type { ListItem } from '../core/parse-list.js';
 
@@ -425,11 +427,21 @@ export function renderEditForm(
 	formatField.appendChild(formatValue);
 	form.appendChild(formatField);
 
-	// --- Поддомен ---
-	const subdomainInput = textInput(
+	// --- Поддомен: существующие поддомены домена задачи (§5.1 п. 3) ---
+	const subdomainChoices = new Map<string, string>();
+	for (const sub of collectSubdomains(app, settings, task.domain)) {
+		subdomainChoices.set(sub.id, sub.label);
+	}
+	if (task.subdomain && !subdomainChoices.has(task.subdomain)) {
+		subdomainChoices.set(task.subdomain, task.subdomain.split('/').join(' / '));
+	}
+	const subdomainInput = selectEl(
 		`${PREFIX}-edit-subdomain-input`,
-		'text',
-		task.subdomain,
+		[
+			{ value: '', label: '—' },
+			...Array.from(subdomainChoices, ([value, label]) => ({ value, label })),
+		],
+		task.subdomain ?? '',
 	);
 	field(t('form.field.subdomain'), subdomainInput, 'subdomain');
 
@@ -438,7 +450,10 @@ export function renderEditForm(
 		`${PREFIX}-edit-priority-select`,
 		[
 			{ value: '', label: '—' },
-			...settings.priorities.map((p) => ({ value: p.id, label: p.label ?? p.id })),
+			...settings.priorities.map((p) => ({
+				value: p.id,
+				label: dictionaryEntryLabel('priority', p),
+			})),
 		],
 		task.priority,
 	);
@@ -467,7 +482,10 @@ export function renderEditForm(
 		`${PREFIX}-edit-energy-select`,
 		[
 			{ value: '', label: '—' },
-			...settings.energies.map((e) => ({ value: e.id, label: e.label ?? e.id })),
+			...settings.energies.map((e) => ({
+				value: e.id,
+				label: dictionaryEntryLabel('energy', e),
+			})),
 		],
 		task.energy,
 	);

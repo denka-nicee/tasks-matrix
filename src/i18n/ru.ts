@@ -70,6 +70,16 @@ export const ru = {
 	'settings.dictionary.score': 'вес',
 	'settings.dictionary.hours': 'часы',
 	'settings.dictionary.value': 'значение',
+	'settings.dictionary.reset': 'Сбросить',
+	'settings.dictionary.reset-desc': 'Вернуть записи по умолчанию',
+	'settings.dictionary.error.name': 'Укажите название',
+	'settings.dictionary.error.duplicate': 'Такое название уже есть',
+	'settings.dictionary.error.value': 'Укажите число',
+	'settings.dictionary.delete-title': 'Удалить «{name}»?',
+	'settings.dictionary.delete-usage': 'Значение используется в задачах: {count}',
+	'settings.dictionary.reassign-auto': 'Переназначить автоматически',
+	'settings.dictionary.reassign-manual': 'Переназначить вручную',
+	'settings.dictionary.reassign-confirm': 'Применить',
 
 	// Notices (§7.13)
 	'notice.saved': 'Сохранено',

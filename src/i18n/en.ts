@@ -70,6 +70,16 @@ export const en = {
 	'settings.dictionary.score': 'weight',
 	'settings.dictionary.hours': 'hours',
 	'settings.dictionary.value': 'value',
+	'settings.dictionary.reset': 'Reset',
+	'settings.dictionary.reset-desc': 'Restore default entries',
+	'settings.dictionary.error.name': 'Name is required',
+	'settings.dictionary.error.duplicate': 'This name already exists',
+	'settings.dictionary.error.value': 'Enter a number',
+	'settings.dictionary.delete-title': 'Delete "{name}"?',
+	'settings.dictionary.delete-usage': 'Used in {count} task(s)',
+	'settings.dictionary.reassign-auto': 'Reassign automatically',
+	'settings.dictionary.reassign-manual': 'Reassign manually',
+	'settings.dictionary.reassign-confirm': 'Apply',
 
 	// Notices (§7.13)
 	'notice.saved': 'Saved',

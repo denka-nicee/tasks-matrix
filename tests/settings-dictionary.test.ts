@@ -74,7 +74,7 @@ describe('диалог словаря настроек (T024)', () => {
 		const labels = Array.from(
 			document.querySelectorAll<HTMLLabelElement>('label.task-matrix-modal-label'),
 		);
-		expect(labels).toHaveLength(3);
+		expect(labels).toHaveLength(2);
 		const ids = new Set<string>();
 		for (const label of labels) {
 			const input = document.getElementById(label.htmlFor) as HTMLInputElement | null;
@@ -92,7 +92,7 @@ describe('диалог словаря настроек (T024)', () => {
 			label.click();
 			expect(activated).toBe(true);
 		}
-		expect(ids.size).toBe(3);
+		expect(ids.size).toBe(2);
 	});
 
 	it('Escape закрывает диалог и возвращает фокус на кнопку «+»', () => {
@@ -121,7 +121,6 @@ describe('диалог словаря настроек (T024)', () => {
 
 		const byId = (suffix: string): HTMLInputElement =>
 			document.getElementById(`task-matrix-dictionary-priorities-${suffix}`) as HTMLInputElement;
-		byId('id').value = 'critical';
 		byId('value').value = '30';
 		byId('label').value = 'Critical';
 		(document.querySelector('.task-matrix-modal-submit') as HTMLElement).click();

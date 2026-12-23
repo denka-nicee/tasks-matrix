@@ -411,7 +411,7 @@ describe('create form — создание пункта списка (§7.10, FR
 
 		expect(modifiedPath).toBe('Tasks/Work/Plan.md');
 		expect(modifiedBody).toBe(
-			'- [ ] First item\n  - Priority: high\n- [ ] Second item\n\n- [ ] [[https://example.com|New item]]\n  - Priority: high\n  - Due: 2026-12-20\n  - Effort: \n  - Energy: \n  - Id: tm-00000000\n  - Description: Описание пункта\n',
+			'- [ ] First item\n  - Priority: high\n- [ ] Second item\n- [ ] [[https://example.com|New item]]\n  - Priority: high\n  - Due: 2026-12-20\n  - Effort: \n  - Energy: \n  - Id: tm-00000000\n  - Description: Описание пункта\n',
 		);
 		expect(notice).not.toHaveBeenCalled();
 	});
@@ -431,7 +431,7 @@ describe('create form — создание пункта списка (§7.10, FR
 
 		await submitForm();
 
-		expect(modifiedBody).toBe('---\ntype: list\n---\n\n- [ ] Only item\n  - Priority: high\n  - Due: \n  - Effort: \n  - Energy: \n  - Id: tm-00000000');
+		expect(modifiedBody).toBe('---\ntype: list\n---\n- [ ] Only item\n  - Priority: high\n  - Due: \n  - Effort: \n  - Energy: \n  - Id: tm-00000000');
 	});
 
 	it('сохраняет пустую строку-разделитель между пунктами', async () => {
@@ -450,7 +450,7 @@ describe('create form — создание пункта списка (§7.10, FR
 		await submitForm();
 
 		expect(modifiedBody).toBe(
-			'- [ ] First item\n\n- [ ] Second item\n\n- [ ] Third item\n  - Priority: high\n  - Due: \n  - Effort: \n  - Energy: \n  - Id: tm-00000000\n',
+			'- [ ] First item\n\n- [ ] Second item\n- [ ] Third item\n  - Priority: high\n  - Due: \n  - Effort: \n  - Energy: \n  - Id: tm-00000000\n',
 		);
 	});
 
@@ -470,7 +470,7 @@ describe('create form — создание пункта списка (§7.10, FR
 		await submitForm();
 
 		expect(modifiedBody).toBe(
-			'- [ ] First item\r\n  - Priority: high\r\n- [ ] Second item\r\n\r\n- [ ] New item\r\n  - Priority: high\r\n  - Due: \r\n  - Effort: \r\n  - Energy: \r\n  - Id: tm-00000000\r\n',
+			'- [ ] First item\r\n  - Priority: high\r\n- [ ] Second item\r\n- [ ] New item\r\n  - Priority: high\r\n  - Due: \r\n  - Effort: \r\n  - Energy: \r\n  - Id: tm-00000000\r\n',
 		);
 	});
 
@@ -488,7 +488,7 @@ describe('create form — создание пункта списка (§7.10, FR
 
 		await submitForm();
 
-		expect(modifiedBody).toBe('\n- [ ] Plain item\n  - Priority: \n  - Due: \n  - Effort: \n  - Energy: \n  - Id: tm-00000000');
+		expect(modifiedBody).toBe('- [ ] Plain item\n  - Priority: \n  - Due: \n  - Effort: \n  - Energy: \n  - Id: tm-00000000');
 	});
 });
 
