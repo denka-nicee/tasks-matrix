@@ -32,7 +32,11 @@ import { openDashboard } from '../commands/open-dashboard.js';
 import { makeTask } from '../commands/make-task.js';
 import { openFieldReference } from '../commands/open-field-reference.js';
 import { insertProperties } from '../commands/insert-properties.js';
-import { openTaskForm } from '../ui/task-form.js';
+import {
+	openTaskForm,
+	type TaskFormAddKind,
+	type TaskFormAddValue,
+} from '../ui/task-form.js';
 import { TaskMatrixSettingTab } from '../settings/task-matrix-tab.js';
 import { applyTaskTemplate, isInsideTasksRoot } from '../data/template.js';
 import { openGuide } from '../commands/open-guide.js';
@@ -257,18 +261,18 @@ export default class TaskMatrixPlugin extends Plugin {
 
 	/** «+» в форме: значение сразу попадает в настройки/домены (§7.10). */
 	private async addDictionaryValue(
-		kind: 'priority' | 'energy' | 'domain' | 'subdomain',
-		value: string,
+		kind: TaskFormAddKind,
+		value: TaskFormAddValue,
 		domain?: string,
 	): Promise<void> {
-		if (kind === 'domain') {
+		if (kind === 'domain' && typeof value === 'string') {
 			await ensureDomainFolder(this.app, this.settings, value);
 			this.store.invalidateAll();
-		} else if (kind === 'subdomain' && domain) {
+		} else if (kind === 'subdomain' && domain && typeof value === 'string') {
 			await addSubdomainToDomain(this.app, this.settings, domain, value);
 			this.store.invalidateAll();
-		} else if (kind !== 'subdomain') {
-			addDictionaryEntry(this.settings, kind, value);
+		} else if (kind === 'priority' || kind === 'energy') {
+			if (typeof value !== 'string') addDictionaryEntry(this.settings, kind, value);
 		}
 		await this.saveData(this.settings);
 		this.refreshViews();

@@ -23,11 +23,16 @@ import { App, Notice, TFile } from 'obsidian';
 import { createDiv, createEl } from '../view/render.js';
 import { promptText } from './prompt.js';
 import { openOverlay } from './overlay.js';
+import { openDictionaryEntryModal } from './dictionary-modal.js';
 import { generateId } from '../core/ids.js';
 import { t, type I18nKey } from '../i18n/index.js';
+import { collectSubdomains, ensureDomainFolder } from '../data/domains-ops.js';
+import { dictionaryEntryLabel as dictionaryLabel } from '../settings/dictionaries.js';
 import type {
-	TaskMatrixSettings,
 	DomainDef,
+	EnergyDef,
+	PriorityDef,
+	TaskMatrixSettings,
 } from '../model/types.js';
 
 const PREFIX = 'task-matrix';
@@ -48,6 +53,9 @@ export interface TaskFormData {
 	description?: string;
 }
 
+export type TaskFormAddKind = 'priority' | 'energy' | 'domain' | 'subdomain';
+export type TaskFormAddValue = string | PriorityDef | EnergyDef;
+
 export interface TaskFormOptions {
 	app: App;
 	settings: TaskMatrixSettings;
@@ -59,9 +67,13 @@ export interface TaskFormOptions {
 	onCancel?: () => void;
 	/** Вызывается при любом закрытии формы (для оверлея). */
 	onClose?: () => void;
+	/**
+	 * «+» в форме: домен/поддомен — строкой, приоритет/энергия — готовой
+	 * записью словаря (id, label и вес) (§5.1 п. 4, §5.2 п. 5).
+	 */
 	onAdd?: (
-		kind: 'priority' | 'energy' | 'domain' | 'subdomain',
-		value: string,
+		kind: TaskFormAddKind,
+		value: TaskFormAddValue,
 		domain?: string,
 	) => void | Promise<void>;
 }
@@ -122,7 +134,6 @@ function buildNoteContent(data: TaskFormData): string {
 	if (data.link) lines.push(`link: ${data.link}`);
 	lines.push('status: todo');
 	lines.push('---');
-	lines.push('');
 	if (data.description) lines.push(data.description);
 	return lines.join('\n') + '\n';
 }
@@ -145,11 +156,12 @@ function buildListItemBlock(data: TaskFormData): string {
 
 /**
  * Вставляет блок пункта в тело файла-списка: после последнего пункта
- * верхнего уровня (или в конец файла, если пунктов нет); перед пунктом
- * ставится пустая строка-разделитель, если poprzedняя строка не пустая.
+ * верхнего уровня (или в конец файла, если пунктов нет) — без пустой
+ * строки-разделителя (§5.7 п. 2).
  */
 function appendListItem(body: string, itemBlock: string, eol: string): string {
 	const lines = body.split('\n').map((line) => line.replace(/\r$/, ''));
+	const blockLines = itemBlock.split('\n');
 
 	let lastItemLine = -1;
 	for (let i = lines.length - 1; i >= 0; i--) {
@@ -159,27 +171,22 @@ function appendListItem(body: string, itemBlock: string, eol: string): string {
 		}
 	}
 
-	let insertAt: number;
 	if (lastItemLine === -1) {
-		insertAt = lines.length;
-	} else {
-		insertAt = lastItemLine + 1;
-		while (insertAt < lines.length) {
-			const indent = lines[insertAt]?.match(/^ */)?.[0].length ?? 0;
-			if (indent === 0 || lines[insertAt]?.trim() === '') break;
-			insertAt++;
-		}
+		const base = body.replace(/(\r?\n)+$/, '');
+		return base === '' ? blockLines.join(eol) : `${base}${eol}${blockLines.join(eol)}`;
 	}
 
-	const toInsert: string[] = [];
-	if (insertAt > 0 && lines[insertAt - 1]?.trim() !== '') {
-		toInsert.push('');
+	let insertAt = lastItemLine + 1;
+	while (insertAt < lines.length) {
+		const line = lines[insertAt] ?? '';
+		const indent = line.match(/^ */)?.[0].length ?? 0;
+		if (indent === 0 || line.trim() === '') break;
+		insertAt++;
 	}
-	toInsert.push(...itemBlock.split('\n'));
 
 	const newLines = [
 		...lines.slice(0, insertAt),
-		...toInsert,
+		...blockLines,
 		...lines.slice(insertAt),
 	];
 
@@ -208,13 +215,16 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	 * Добавляет значение в селект и выбирает его: после «+» новое значение
 	 * сразу доступно в форме (§7.10, FR-16).
 	 */
-	const appendOption = (select: HTMLSelectElement, value: string): void => {
+	const appendOption = (select: HTMLSelectElement, value: string, label?: string): void => {
 		const existing = Array.from(select.options).find((option) => option.value === value);
 		if (existing !== undefined) {
 			select.value = value;
 			return;
 		}
-		const option = createEl('option', { attr: { value }, text: value }) as HTMLOptionElement;
+		const option = createEl('option', {
+			attr: { value },
+			text: label ?? value,
+		}) as HTMLOptionElement;
 		select.appendChild(option);
 		select.value = value;
 	};
@@ -363,18 +373,40 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		text: t('panel.button.add'),
 	});
 
+	/** Путь поддомена: пустые сегменты и пробелы по краям отбрасываются (§5.1 п. 4). */
+	const normalizeSubdomainPath = (value: string): string =>
+		value
+			.split('/')
+			.map((segment) => segment.trim())
+			.filter((segment) => segment !== '')
+			.join('/');
+
+	/**
+	 * Поддомены домена: актуальные данные (`collectSubdomains` — папки любой
+	 * глубины + `_domain.md`) плюс снимок `domains` для тестов/пустых кэшей (§5.1 п. 3).
+	 */
 	const refreshSubdomains = (): void => {
 		const domainId = domainSelect.value;
 		const domain = domains.find((d) => d.id === domainId);
-		const subs = domain?.subdomains ?? [];
+		const merged = new Map<string, { id: string; label: string }>();
+		for (const sub of domain?.subdomains ?? []) {
+			merged.set(sub.id, { id: sub.id, label: sub.label ?? sub.id });
+		}
+		for (const sub of collectSubdomains(app, settings, domainId)) {
+			merged.set(sub.id, { id: sub.id, label: sub.label });
+		}
+		const current = subdomainSelect.value;
 		subdomainSelect.replaceChildren();
 		subdomainSelect.appendChild(noneOption);
-		for (const sub of subs) {
+		for (const sub of merged.values()) {
 			const option = createEl('option', {
 				attr: { value: sub.id },
-				text: sub.label ?? sub.id,
+				text: sub.label,
 			}) as HTMLOptionElement;
 			subdomainSelect.appendChild(option);
+		}
+		if (current && Array.from(subdomainSelect.options).some((option) => option.value === current)) {
+			subdomainSelect.value = current;
 		}
 	};
 
@@ -385,14 +417,17 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		void (async () => {
 			const domainId = domainSelect.value;
 			const value = await promptText({ title: t('form.field.subdomain') });
-			if (!value) return;
+			const normalized = normalizeSubdomainPath(value ?? '');
+			if (normalized === '') return;
 			try {
-				await onAdd?.('subdomain', value, domainId);
+				await onAdd?.('subdomain', normalized, domainId);
 			} catch {
 				new Notice(t('notice.error'));
 				return;
 			}
-			appendOption(subdomainSelect, value);
+			refreshSubdomains();
+			appendOption(subdomainSelect, normalized, normalized.split('/').join(' / '));
+			subdomainSelect.value = normalized;
 		})();
 	});
 
@@ -434,13 +469,16 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		return segments[0] === domainId;
 	};
 
+	// Файлы, известные форме: из опций плюс созданные «+» (переживают смену домена).
+	const knownListFiles = [...listFiles];
+
 	// Пункт всегда попадает в список выбранного домена, поэтому при смене домена
 	// варианты пересобираются — иначе выбранным остаётся список другого домена.
 	const populateListFiles = (): void => {
 		const domainId = domainSelect.value || 'inbox';
 		const folder = domainFolder(domainId);
 		const fallback = `${folder}/list.md`;
-		const owned = [...new Set(listFiles)].filter((path) => listBelongsToDomain(path, domainId));
+		const owned = [...new Set(knownListFiles)].filter((path) => listBelongsToDomain(path, domainId));
 		listFileSelect.replaceChildren();
 		for (const path of owned) addListFileOption(path);
 		if (owned.length === 0) addListFileOption(fallback);
@@ -449,15 +487,49 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 	domainSelect.addEventListener('change', populateListFiles);
 	populateListFiles();
 
+	/**
+	 * «+» у файла списка: создаёт реальный `<root>/<domain>/<subdomain?>/<имя>.md`
+	 * с `type: list`, папки и `_domain.md` по необходимости (§5.5).
+	 */
+	const createListFile = async (nameInput: string): Promise<string | null> => {
+		const domainId = domainSelect.value || 'inbox';
+		const baseFolder = domainFolder(domainId);
+		const subdomain = normalizeSubdomainPath(subdomainSelect.value);
+		const folder = subdomain ? `${baseFolder}/${subdomain}` : baseFolder;
+		const stem = sanitizeFilename(nameInput.trim().replace(/\.md$/i, ''));
+		if (stem === '') return null;
+		try {
+			if (domainId !== 'inbox') await ensureDomainFolder(app, settings, domainId);
+			let current = '';
+			for (const segment of folder.split('/').filter(Boolean)) {
+				current = current ? `${current}/${segment}` : segment;
+				if (!app.vault.getAbstractFileByPath(current)) {
+					await app.vault.createFolder(current).catch(() => {});
+				}
+			}
+			const base = folder ? `${folder}/${stem}.md` : `${stem}.md`;
+			const path = uniquePath(base, app);
+			await app.vault.create(path, '---\ntype: list\n---\n');
+			invalidateFile?.(path);
+			refresh?.();
+			return path;
+		} catch {
+			new Notice(t('notice.error'));
+			return null;
+		}
+	};
+
 	const listFileAdd = createEl('button', { cls: `${PREFIX}-form-add`, attr: { type: 'button', 'aria-label': t('form.button.addListFile') }, text: t('panel.button.add') });
 	listFileAdd.addEventListener('click', () => {
 		void (async () => {
 			const folder = domainFolder(domainSelect.value || 'inbox');
 			const value = await promptText({ title: t('form.field.listFile'), placeholder: `${folder}/list.md` });
 			if (!value) return;
-			const normalized = resolveListFilePath(value, folder);
-			addListFileOption(normalized);
-			listFileSelect.value = normalized;
+			const created = await createListFile(value);
+			if (created === null) return;
+			knownListFiles.push(created);
+			addListFileOption(created);
+			listFileSelect.value = created;
 		})();
 	});
 	listFileField.appendChild(listFileLabel);
@@ -484,28 +556,37 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		text: t('panel.button.add'),
 	});
 
-	// Priorities come from settings; typed as PriorityDef[] but we only need id/label.
-	const priorities: Array<{ id: string; label?: string }> = (settings as unknown as { priorities?: Array<{ id: string; label?: string }> }).priorities ?? [];
+	// Priorities come from settings (label → i18n builtin → id).
+	const priorities: PriorityDef[] = settings.priorities ?? [];
 	for (const p of priorities) {
 		const option = createEl('option', {
 			attr: { value: p.id },
-			text: p.label ?? p.id,
+			text: dictionaryLabel('priority', p),
 		}) as HTMLOptionElement;
 		prioritySelect.appendChild(option);
 	}
 
 	priorityAdd.addEventListener('click', () => {
-		void (async () => {
-			const value = await promptText({ title: t('card.meta.priority') });
-			if (!value) return;
-			try {
-				await onAdd?.('priority', value);
-			} catch {
-				new Notice(t('notice.error'));
-				return;
-			}
-			appendOption(prioritySelect, value);
-		})();
+		openDictionaryEntryModal({
+			kind: 'priority',
+			existing: priorities,
+			onSubmit: (entry) => {
+				void (async () => {
+					try {
+						await onAdd?.('priority', entry);
+					} catch {
+						new Notice(t('notice.error'));
+						return;
+					}
+					appendOption(
+						prioritySelect,
+						entry.id,
+						dictionaryLabel('priority', entry),
+					);
+					prioritySelect.value = entry.id;
+				})();
+			},
+		});
 	});
 
 	priorityField.appendChild(priorityLabel);
@@ -566,27 +647,36 @@ export function renderTaskForm(container: HTMLElement, options: TaskFormOptions)
 		text: t('panel.button.add'),
 	});
 
-	const energies: Array<{ id: string; label?: string }> = (settings as unknown as { energies?: Array<{ id: string; label?: string }> }).energies ?? [];
+	const energies: EnergyDef[] = settings.energies ?? [];
 	for (const en of energies) {
 		const option = createEl('option', {
 			attr: { value: en.id },
-			text: en.label ?? en.id,
+			text: dictionaryLabel('energy', en),
 		}) as HTMLOptionElement;
 		energySelect.appendChild(option);
 	}
 
 	energyAdd.addEventListener('click', () => {
-		void (async () => {
-			const value = await promptText({ title: t('card.meta.energy') });
-			if (!value) return;
-			try {
-				await onAdd?.('energy', value);
-			} catch {
-				new Notice(t('notice.error'));
-				return;
-			}
-			appendOption(energySelect, value);
-		})();
+		openDictionaryEntryModal({
+			kind: 'energy',
+			existing: energies,
+			onSubmit: (entry) => {
+				void (async () => {
+					try {
+						await onAdd?.('energy', entry);
+					} catch {
+						new Notice(t('notice.error'));
+						return;
+					}
+					appendOption(
+						energySelect,
+						entry.id,
+						dictionaryLabel('energy', entry),
+					);
+					energySelect.value = entry.id;
+				})();
+			},
+		});
 	});
 
 	energyField.appendChild(energyLabel);

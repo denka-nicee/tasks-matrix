@@ -5,8 +5,20 @@
  */
 
 import type { EnergyDef, PriorityDef, TaskMatrixSettings } from '../model/types.js';
+import { t, type I18nKey } from '../i18n/index.js';
 
 export type DictionaryKind = 'priority' | 'energy';
+
+/** Подпись записи словаря: label, иначе i18n встроенного id, иначе сам id. */
+export function dictionaryEntryLabel(
+	kind: DictionaryKind,
+	entry: { id: string; label?: string },
+): string {
+	if (entry.label) return entry.label;
+	const key = `value.${kind}.${entry.id}` as I18nKey;
+	const translated = t(key);
+	return translated === key ? entry.id : translated;
+}
 
 export const DEFAULT_PRIORITIES: ReadonlyArray<PriorityDef> = [
 	{ id: 'high', score: 20 },
@@ -127,18 +139,15 @@ export function nearestEntry<T extends { score?: number; value?: number }>(
 	return best;
 }
 
+/** Добавляет готовую запись словаря (id из `createDictionaryEntry`); дубль id — `false`. */
 export function addDictionaryEntry(
 	settings: TaskMatrixSettings,
 	kind: DictionaryKind,
-	value: string,
-): void {
-	if (kind === 'priority') {
-		if (!settings.priorities.some((def) => def.id === value)) {
-			settings.priorities.push({ id: value, score: 0, label: value });
-		}
-		return;
-	}
-	if (!settings.energies.some((def) => def.id === value)) {
-		settings.energies.push({ id: value, value: 0.5, label: value });
-	}
+	entry: PriorityDef | EnergyDef,
+): boolean {
+	const list: Array<PriorityDef | EnergyDef> =
+		kind === 'priority' ? settings.priorities : settings.energies;
+	if (list.some((def) => def.id === entry.id)) return false;
+	list.push(entry);
+	return true;
 }

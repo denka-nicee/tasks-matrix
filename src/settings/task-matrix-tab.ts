@@ -26,11 +26,19 @@ import type {
 import type {
 	EnergyDef,
 	PriorityDef,
+	Task,
 	TaskMatrixSettings,
 } from '../model/types.js';
 import { t } from '../i18n/index.js';
 import { openOverlay } from '../ui/overlay.js';
-import { createDiv, createEl } from '../view/render.js';
+import { openDictionaryEntryModal } from '../ui/dictionary-modal.js';
+import { createDiv, createEl, createSpan } from '../view/render.js';
+import {
+	DEFAULT_ENERGIES,
+	DEFAULT_PRIORITIES,
+	nearestEntry,
+} from './dictionaries.js';
+import { findTasksUsingValue, reassignTasks } from './dictionary-reassign.js';
 import {
 	persistSettings,
 	readSettingValue,
@@ -75,103 +83,12 @@ function setNumericValue(
 	else (entry as EnergyDef).value = value;
 }
 
-function buildEntry(
-	kind: DictionaryKind,
-	id: string,
-	value: number,
-	label?: string,
-): DictionaryEntry {
-	if (kind === 'priorities') return { id, score: value, label };
-	return { id, value, label };
+function entryLabel(entry: DictionaryEntry): string {
+	return entry.label ?? entry.id;
 }
 
-/**
- * Modal form for adding a dictionary entry: `id`, numeric value
- * (`score`/`hours`/`value`) and an optional label.
- *
- * Rendered through `openOverlay` (T024, §3 P1-1): the dialog is created in
- * the **active** document (the settings popout window), not in the main
- * window's `document.body`, and gets focus trapping/Escape/focus return
- * from the shared overlay (T023). Each label is bound to its field via
- * `for`/`id` (§4 P2-7), so clicking the label focuses the field.
- */
-function openDictionaryEntryModal(
-	kind: DictionaryKind,
-	onSubmit: (entry: DictionaryEntry) => void,
-): void {
-	const modal = createDiv({ cls: `${PREFIX}-dictionary-modal` });
-	modal.appendChild(
-		createEl('h2', { cls: `${PREFIX}-modal-title`, text: dictionaryHeading(kind) }),
-	);
-
-	const field = (label: string, type: string, key: string): HTMLInputElement => {
-		const inputId = `${PREFIX}-dictionary-${kind}-${key}`;
-		const wrap = createDiv({ cls: `${PREFIX}-modal-field` });
-		wrap.appendChild(
-			createEl('label', {
-				cls: `${PREFIX}-modal-label`,
-				text: label,
-				attr: { for: inputId },
-			}),
-		);
-		const input = createEl('input', {
-			cls: `${PREFIX}-modal-input`,
-			attr: { id: inputId, type },
-		}) as HTMLInputElement;
-		wrap.appendChild(input);
-		modal.appendChild(wrap);
-		return input;
-	};
-
-	const idInput = field('id', 'text', 'id');
-	const valueInput = field(numericLabel(kind), 'number', 'value');
-	const labelInput = field('label', 'text', 'label');
-
-	const error = createDiv({
-		cls: `${PREFIX}-modal-error`,
-		attr: { role: 'alert' },
-	});
-	modal.appendChild(error);
-
-	const buttons = createDiv({ cls: `${PREFIX}-modal-buttons` });
-	const cancelButton = createEl('button', {
-		cls: `${PREFIX}-modal-cancel`,
-		attr: { type: 'button' },
-		text: t('form.button.cancel'),
-	});
-	const submitButton = createEl('button', {
-		cls: `${PREFIX}-modal-submit`,
-		attr: { type: 'button' },
-		text: t('form.button.submit'),
-	});
-	buttons.appendChild(cancelButton);
-	buttons.appendChild(submitButton);
-	modal.appendChild(buttons);
-
-	let handle: ReturnType<typeof openOverlay> | undefined;
-	const close = (): void => {
-		handle?.close();
-	};
-
-	cancelButton.addEventListener('click', close);
-	submitButton.addEventListener('click', () => {
-		const id = idInput.value.trim();
-		const numeric = Number(valueInput.value);
-		if (!id) {
-			error.textContent = t('form.error.emptyTitle');
-			idInput.focus();
-			return;
-		}
-		if (!Number.isFinite(numeric)) {
-			error.textContent = t('notice.error');
-			valueInput.focus();
-			return;
-		}
-		onSubmit(buildEntry(kind, id, numeric, labelInput.value.trim() || undefined));
-		close();
-	});
-
-	handle = openOverlay(modal);
+function dictionaryKindOf(kind: DictionaryKind): 'priority' | 'energy' {
+	return kind === 'priorities' ? 'priority' : 'energy';
 }
 
 export class TaskMatrixSettingTab extends PluginSettingTab {
@@ -271,7 +188,9 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 				],
 			},
 			this.dictionaryList('priorities'),
+			this.dictionaryResetAction('priorities'),
 			this.dictionaryList('energies'),
+			this.dictionaryResetAction('energies'),
 		];
 	}
 
@@ -316,11 +235,40 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 		await this.persistDictionary();
 	}
 
-	/** Removes a dictionary entry and persists. */
+	/**
+	 * Удаляет запись словаря (§5.2 п. 7, 9): если значение используется в
+	 * задачах — диалог переназначения (авто/вручную); последняя запись
+	 * очищает поле в задачах без диалога.
+	 */
 	async deleteEntry(kind: DictionaryKind, index: number): Promise<void> {
 		const list = this.dictionary(kind) as DictionaryEntry[];
-		if (index < 0 || index >= list.length) return;
-		list.splice(index, 1);
+		const entry = list[index];
+		if (entry === undefined) return;
+		const dictKind = dictionaryKindOf(kind);
+		const affected = await findTasksUsingValue(this.app, this.settings, dictKind, entry.id);
+		if (affected.length === 0) {
+			list.splice(index, 1);
+			await this.persistDictionary();
+			this.update();
+			return;
+		}
+		const remaining = list.filter((_, i) => i !== index);
+		if (remaining.length === 0) {
+			await reassignTasks(this.app, affected, dictKind, '');
+			list.splice(index, 1);
+			await this.persistDictionary();
+			this.update();
+			return;
+		}
+		this.openDeleteDialog(kind, entry, remaining, affected);
+	}
+
+	/** Сброс словаря к дефолтным записям; задачи не переписываются (§5.2 п. 8). */
+	async resetDictionary(kind: DictionaryKind): Promise<void> {
+		const list = this.dictionary(kind) as DictionaryEntry[];
+		const defaults = kind === 'priorities' ? DEFAULT_PRIORITIES : DEFAULT_ENERGIES;
+		list.length = 0;
+		for (const def of defaults) list.push({ ...def });
 		await this.persistDictionary();
 		this.update();
 	}
@@ -355,6 +303,134 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 
 	private async persistDictionary(): Promise<void> {
 		await persistSettings(this.settingsPlugin, this.app);
+	}
+
+	/** Строка «Сбросить» под списком словаря (§5.2 п. 8). */
+	private dictionaryResetAction(kind: DictionaryKind): SettingDefinitionItem {
+		return {
+			name: `${t('settings.dictionary.reset')}: ${dictionaryHeading(kind)}`,
+			desc: t('settings.dictionary.reset-desc'),
+			action: () => {
+				void this.resetDictionary(kind);
+			},
+		};
+	}
+
+	/** Диалог удаления используемой записи: авто/вручную/отмена (§5.2 п. 7). */
+	private openDeleteDialog(
+		kind: DictionaryKind,
+		entry: DictionaryEntry,
+		remaining: DictionaryEntry[],
+		affected: Task[],
+	): void {
+		const dictKind = dictionaryKindOf(kind);
+		const numeric = numericValueOf(kind, entry);
+		const nearest = nearestEntry(remaining, numeric);
+		const modal = createDiv({ cls: `${PREFIX}-dictionary-delete` });
+		modal.appendChild(
+			createEl('h2', {
+				cls: `${PREFIX}-modal-title`,
+				text: t('settings.dictionary.delete-title', { name: entryLabel(entry) }),
+			}),
+		);
+		modal.appendChild(
+			createEl('p', {
+				cls: `${PREFIX}-modal-text`,
+				text: t('settings.dictionary.delete-usage', { count: String(affected.length) }),
+			}),
+		);
+
+		const handle = openOverlay(modal);
+		const close = (): void => handle.close();
+
+		const finish = async (values: string[]): Promise<void> => {
+			for (let i = 0; i < affected.length; i++) {
+				const task = affected[i];
+				const value = values[i];
+				if (task === undefined || value === undefined) continue;
+				await reassignTasks(this.app, [task], dictKind, value);
+			}
+			const list = this.dictionary(kind) as DictionaryEntry[];
+			const index = list.findIndex((item) => item.id === entry.id);
+			if (index >= 0) list.splice(index, 1);
+			await this.persistDictionary();
+			this.update();
+			close();
+		};
+
+		const actions = createDiv({ cls: `${PREFIX}-modal-buttons` });
+		const cancel = createEl('button', {
+			cls: `${PREFIX}-modal-cancel`,
+			attr: { type: 'button' },
+			text: t('form.button.cancel'),
+		});
+		const auto = createEl('button', {
+			cls: `${PREFIX}-modal-auto`,
+			attr: { type: 'button' },
+			text: t('settings.dictionary.reassign-auto'),
+		});
+		const manual = createEl('button', {
+			cls: `${PREFIX}-modal-manual`,
+			attr: { type: 'button' },
+			text: t('settings.dictionary.reassign-manual'),
+		});
+		cancel.addEventListener('click', close);
+		auto.addEventListener('click', () => {
+			if (nearest === undefined) return;
+			void finish(affected.map(() => nearest.id));
+		});
+		manual.addEventListener('click', () => {
+			actions.remove();
+			const list = createDiv({ cls: `${PREFIX}-dictionary-reassign-list` });
+			const selects: HTMLSelectElement[] = [];
+			for (const task of affected) {
+				const row = createDiv({ cls: `${PREFIX}-dictionary-reassign-row` });
+				row.appendChild(
+					createSpan({
+						cls: `${PREFIX}-dictionary-reassign-task`,
+						text: task.displayTitle,
+					}),
+				);
+				const select = createEl('select', {
+					cls: `${PREFIX}-dictionary-reassign-select`,
+				}) as HTMLSelectElement;
+				for (const item of remaining) {
+					select.appendChild(
+						createEl('option', {
+							attr: { value: item.id },
+							text: entryLabel(item),
+						}) as HTMLOptionElement,
+					);
+				}
+				select.value = nearest?.id ?? remaining[0]?.id ?? '';
+				selects.push(select);
+				row.appendChild(select);
+				list.appendChild(row);
+			}
+			modal.appendChild(list);
+			const confirm = createDiv({ cls: `${PREFIX}-modal-buttons` });
+			const back = createEl('button', {
+				cls: `${PREFIX}-modal-cancel`,
+				attr: { type: 'button' },
+				text: t('form.button.cancel'),
+			});
+			const apply = createEl('button', {
+				cls: `${PREFIX}-modal-submit`,
+				attr: { type: 'button' },
+				text: t('settings.dictionary.reassign-confirm'),
+			});
+			back.addEventListener('click', close);
+			apply.addEventListener('click', () => {
+				void finish(selects.map((select) => select.value));
+			});
+			confirm.appendChild(back);
+			confirm.appendChild(apply);
+			modal.appendChild(confirm);
+		});
+		actions.appendChild(cancel);
+		actions.appendChild(auto);
+		actions.appendChild(manual);
+		modal.appendChild(actions);
 	}
 
 	private numberSetting(
@@ -400,10 +476,14 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 			addItem: {
 				name: `${t('panel.button.add')} ${dictionaryHeading(kind)}`,
 				action: () => {
-					openDictionaryEntryModal(kind, (entry) => {
-						void this.addEntry(kind, entry).then((added) => {
-							if (!added) new Notice(t('notice.error'));
-						});
+					openDictionaryEntryModal({
+						kind: dictionaryKindOf(kind),
+						existing: entries,
+						onSubmit: (entry) => {
+							void this.addEntry(kind, entry).then((added) => {
+								if (!added) new Notice(t('notice.error'));
+							});
+						},
 					});
 				},
 			},
