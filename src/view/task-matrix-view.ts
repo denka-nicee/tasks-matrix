@@ -756,6 +756,7 @@ export class TaskMatrixView extends ItemView {
 		if (this.state.manualOrder) return;
 		this.state.manualOrder = true;
 		this.settings.view.manualOrder = true;
+		this.store.invalidateAll();
 		this.persist?.();
 	}
 
