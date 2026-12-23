@@ -52,10 +52,10 @@ function makeTask(overrides: Partial<Task> = {}): Task {
 	};
 }
 
-const settings = (manualOrder: boolean): TaskMatrixSettings => ({
+const settings = (manualOrder: boolean, groupByDomain = false): TaskMatrixSettings => ({
 	...structuredClone(DEFAULT_SETTINGS),
 	tasksRoot: 'Tasks',
-	view: { showQuadrants: true, groupByDomain: false, activeTab: 'active', manualOrder },
+	view: { showQuadrants: true, groupByDomain, activeTab: 'active', manualOrder },
 });
 
 interface Harness {
@@ -93,12 +93,17 @@ function createApp(paths: string[]): Harness {
 async function openView(
 	app: App,
 	tasks: Task[],
-	opts: { manualOrder?: boolean; persist?: () => void } = {},
+	opts: { manualOrder?: boolean; persist?: () => void; groupByDomain?: boolean } = {},
 ): Promise<{ view: TaskMatrixView; store: TaskStore }> {
 	const store = new TaskStore();
 	vi.spyOn(store, 'buildTasks').mockResolvedValue(tasks);
 	const leaf = { app } as unknown as WorkspaceLeaf;
-	const view = new TaskMatrixView(leaf, settings(opts.manualOrder ?? false), store, opts.persist);
+	const view = new TaskMatrixView(
+		leaf,
+		settings(opts.manualOrder ?? false, opts.groupByDomain ?? false),
+		store,
+		opts.persist,
+	);
 	await (view as unknown as { onOpen: () => Promise<void> }).onOpen();
 	return { view, store };
 }
@@ -213,6 +218,45 @@ describe('T036: drop между квадрантами в виде', () => {
 		const fmA = fms.get('Tasks/Work/A.md')!;
 		expect('boost' in fmA).toBe(false);
 		expect('quadrant' in fmA).toBe(false);
+	});
+
+	it('переключение «Авто»/«Ручной» сбрасывает кэш задач (раскладка пересобирается)', async () => {
+		const { app } = createApp([]);
+		const a = makeTask({ id: 'note:Tasks/Work/A.md', filePath: 'Tasks/Work/A.md', quadrant: 'q1' });
+		const { view, store } = await openView(app, [a], { manualOrder: true });
+		const invalidate = vi.spyOn(store, 'invalidateAll');
+		const auto = Array.from(
+			view.contentEl.querySelectorAll<HTMLButtonElement>('.task-matrix-segment'),
+		).find((button) => button.textContent === 'Auto');
+		expect(auto).toBeDefined();
+		auto!.click();
+		expect(invalidate).toHaveBeenCalled();
+		expect(internals(view).state.manualOrder).toBe(false);
+	});
+
+	it('группировка по доменам: drop на карточку другого квадранта другого домена пишет boost', async () => {
+		const { app, fms } = createApp(['Tasks/Work/A.md', 'Tasks/Home/B.md']);
+		const a = makeTask({
+			id: 'note:Tasks/Work/A.md',
+			filePath: 'Tasks/Work/A.md',
+			domain: 'Work',
+			quadrant: 'q1',
+		});
+		const b = makeTask({
+			id: 'note:Tasks/Home/B.md',
+			filePath: 'Tasks/Home/B.md',
+			domain: 'Home',
+			displayTitle: 'B',
+			quadrant: 'q3',
+		});
+		const { view } = await openView(app, [a, b], { groupByDomain: true });
+
+		await internals(view).dropTask(a.id, b, true);
+		await flush();
+
+		const fmA = fms.get('Tasks/Work/A.md')!;
+		expect(fmA.quadrant).toBe('q3');
+		expect(typeof fmA.boost).toBe('number');
 	});
 });
 

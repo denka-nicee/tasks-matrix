@@ -6,8 +6,6 @@
  * Кнопка создания задачи отделена и подписана.
  */
 
-import { setIcon } from 'obsidian';
-
 import { createDiv, createEl, createSpan } from '../view/render.js';
 import type { ViewState } from '../view/state.js';
 import {
@@ -17,7 +15,6 @@ import {
 	type EffortBucket,
 	type FilterState,
 } from '../view/filter.js';
-import { setIconButtonA11y } from './a11y.js';
 import { t } from '../i18n/index.js';
 
 const PREFIX = 'task-matrix';
@@ -48,8 +45,6 @@ export interface PanelActions {
 	onResetOrder?: () => void;
 	onTab?: (tab: 'active' | 'completed') => void;
 	onAdd?: () => void;
-	/** Свернуть/развернуть фильтры на узком экране (иконка фильтра). */
-	onTogglePanel?: () => void;
 	// Те же фильтры §4 можно передать и здесь; пятый аргумент имеет приоритет.
 	filter?: FilterState;
 	priorities?: PanelFilterOption[];
@@ -138,30 +133,10 @@ export function renderPanel(
 	actions: PanelActions = {},
 	counts?: PanelCounts,
 	filterOptions?: PanelFilterOptions,
-	expanded = false,
 ): HTMLElement {
-	const panel = createDiv({
-		cls: `${PREFIX}-panel${expanded ? ` ${PREFIX}-panel--expanded` : ''}`,
-	});
+	const panel = createDiv({ cls: `${PREFIX}-panel` });
 
-	// На узком экране (CSS @container < 900px) фильтры скрыты за этой
-	// кнопкой; на широком — кнопка не показывается.
-	const toggle = createEl('button', {
-		cls: `${PREFIX}-panel-toggle`,
-		attr: { type: 'button' },
-	});
-	setIcon(toggle, 'filter');
-	toggle.appendChild(
-		createSpan({ cls: `${PREFIX}-panel-toggle-label`, text: t('panel.button.filters') }),
-	);
-	const chevron = createSpan({ cls: `${PREFIX}-panel-toggle-chevron` });
-	setIcon(chevron, 'chevron-down');
-	toggle.appendChild(chevron);
-	setIconButtonA11y(toggle, t('panel.button.filters'), { expanded });
-	toggle.addEventListener('click', () => actions.onTogglePanel?.());
-	panel.appendChild(toggle);
-
-	// Поиск и фильтры (§4, §6): необязательны, без них панель прежняя.
+	// Поиск и фильтры (§4, §5.8): необязательны, без них панель прежняя.
 	const fo: PanelFilterOptions | undefined =
 		filterOptions ??
 		(actions.filter !== undefined ||

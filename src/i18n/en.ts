@@ -103,7 +103,7 @@ export const en = {
 	'panel.button.reset-order': 'Reset',
 	'panel.button.filters': 'Filters',
 	'panel.search.label': 'Search',
-	'panel.filter.toggle': 'Filters',
+	'panel.filter.toggle': 'Filter',
 	'panel.filter.reset': 'Reset filters',
 	'panel.filter.any': 'Any',
 	'panel.filter.priority': 'Priority',

@@ -42,6 +42,7 @@ import { applyTaskTemplate, isInsideTasksRoot } from '../data/template.js';
 import { openGuide } from '../commands/open-guide.js';
 import { TaskParamSuggest, currentLocale, defaultParamLines } from '../editor/param-suggest.js';
 import { buildNewListItem, detectParamLocale, isTopLevelCheckboxLine } from '../editor/list-params.js';
+import { boldScoringParamKeys, listParamKeysExtension } from '../editor/list-param-keys.js';
 
 export default class TaskMatrixPlugin extends Plugin {
 	settings!: TaskMatrixSettings;
@@ -133,6 +134,12 @@ export default class TaskMatrixPlugin extends Plugin {
 			return new TaskMatrixView(leaf, this.settings, this.store, () => {
 				void this.saveData(this.settings);
 			});
+		});
+
+		// Жирные ключи оценки в файле-списке: редактор/Live Preview и режим чтения (§5.12).
+		this.registerEditorExtension(listParamKeysExtension);
+		this.registerMarkdownPostProcessor((el, ctx) => {
+			boldScoringParamKeys(el, ctx.sourcePath, this.app);
 		});
 
 		this.addRibbonIcon('layout-grid', t('ribbon.dashboard'), () => {

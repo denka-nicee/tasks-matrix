@@ -215,7 +215,18 @@ export class Plugin extends Component {
 	registerHoverLinkSource(_id: string, _info: HoverLinkSource): void {
 		// no-op
 	}
+
+	registerEditorExtension(_extension: unknown): void {
+		// no-op
+	}
+
+	registerMarkdownPostProcessor(_postProcessor: unknown, _sortOrder?: number): unknown {
+		return {};
+	}
 }
+
+/** Заглушка StateField CodeMirror для редакторских расширений. */
+export const editorInfoField: unknown = null;
 
 export class MetadataCache extends Component {
 	resolvedLinks: Record<string, Record<string, number>> = {};

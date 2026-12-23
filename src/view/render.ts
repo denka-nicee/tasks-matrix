@@ -364,8 +364,6 @@ export function renderDashboard(
 		cardActions?: DashboardActions;
 		/** Рендер вкладки «Завершённые» (модуль `completed-tab.ts`); второй аргумент — уже отфильтрованные задачи. */
 		completedRenderer?: (content: HTMLElement, tasks: Task[]) => void;
-		/** Фильтры панели развёрнуты на узком экране (по умолчанию свёрнуты). */
-		panelExpanded?: boolean;
 		/** Поиск и фильтры (§5.3–§5.4); без них поведение прежнее. */
 		filter?: FilterState;
 		filterOptions?: PanelFilterOptions;
@@ -441,7 +439,6 @@ export function renderDashboard(
 		effectiveFilter
 			? { filter: effectiveFilter, priorities, energies, domains, onFilterChange, onFilterReset }
 			: undefined,
-		params.panelExpanded ?? false,
 	);
 	fragment.appendChild(panel);
 

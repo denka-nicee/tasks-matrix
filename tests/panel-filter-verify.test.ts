@@ -100,12 +100,12 @@ describe('T031 verify: кнопки и локаль en', () => {
 		expect(root.querySelector<HTMLButtonElement>('.task-matrix-filter-reset')!.type).toBe('button');
 	});
 
-	it('en: подписи Search/Filters/Any и подсказка на английском', () => {
+	it('en: подписи Search/Filter/Any и подсказка на английском', () => {
 		setLocale('en');
 		const { root } = renderWithFilter({ query: 'report' });
 		const input = root.querySelector<HTMLInputElement>('.task-matrix-search-input')!;
 		expect(input.getAttribute('aria-label')).toBe('Search');
-		expect(root.querySelector('.task-matrix-filter-toggle')!.textContent).toContain('Filters');
+		expect(root.querySelector('.task-matrix-filter-toggle')!.textContent).toContain('Filter');
 		expect(root.querySelector('.task-matrix-filter-hint')!.textContent).toContain(
 			'Manual order is unavailable',
 		);

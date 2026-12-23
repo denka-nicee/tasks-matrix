@@ -103,7 +103,7 @@ export const ru = {
 	'panel.button.reset-order': 'Сбросить',
 	'panel.button.filters': 'Фильтры',
 	'panel.search.label': 'Поиск',
-	'panel.filter.toggle': 'Фильтры',
+	'panel.filter.toggle': 'Фильтр',
 	'panel.filter.reset': 'Сбросить фильтры',
 	'panel.filter.any': 'Любой',
 	'panel.filter.priority': 'Приоритет',

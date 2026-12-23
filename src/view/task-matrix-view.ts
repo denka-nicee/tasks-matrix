@@ -67,8 +67,6 @@ export class TaskMatrixView extends ItemView {
 	 */
 	private filter: FilterState = { ...EMPTY_FILTER };
 	private unsubscribe?: () => void;
-	/** Фильтры панели развёрнуты на узком экране (несохраняемое UI-состояние). */
-	private panelExpanded = false;
 
 	/** Задачи последней сборки — источник порядка для «Выше»/«Ниже». */
 	private tasks: Task[] = [];
@@ -230,7 +228,6 @@ export class TaskMatrixView extends ItemView {
 			tasks,
 			state: this.state,
 			hasRoot: !!this.settings.tasksRoot,
-			panelExpanded: this.panelExpanded,
 			filter: effective,
 			priorities: dicts.priorities,
 			energies: dicts.energies,
@@ -238,10 +235,6 @@ export class TaskMatrixView extends ItemView {
 			onFilterChange,
 			onFilterReset,
 			panelActions: {
-				onTogglePanel: () => {
-					this.panelExpanded = !this.panelExpanded;
-					this.refresh();
-				},
 				onModeChange: (matrix) => {
 					this.state.showQuadrants = matrix;
 					this.settings.view.showQuadrants = matrix;
@@ -258,6 +251,8 @@ export class TaskMatrixView extends ItemView {
 					this.state.manualOrder = manual;
 					this.settings.view.manualOrder = manual;
 					this.persist?.();
+					// Кэш задач хранит разрешённый квадрант по старому режиму — пересобираем.
+					this.store.invalidateAll();
 					this.refresh();
 				},
 				onResetOrder: () => void this.resetManualOrder(),
@@ -711,16 +706,21 @@ export class TaskMatrixView extends ItemView {
 
 	/**
 	 * Активные задачи визуальной группы: того же квадранта/домена
-	 * (или все в режиме списка). `quadrant` — целевой квадрант для drop.
+	 * (или все в режиме списка). `quadrant` — целевой квадрант для drop,
+	 * `domainId` — целевой домен группы назначения.
 	 */
-	private visualGroup(task: Task, quadrant: Quadrant | undefined = task.quadrant): Task[] {
+	private visualGroup(
+		task: Task,
+		quadrant: Quadrant | undefined = task.quadrant,
+		domainId: string = task.domain,
+	): Task[] {
 		const active = this.tasks.filter(
 			(candidate) => candidate.status === 'todo' || candidate.status === 'doing',
 		);
 		if (!this.state.showQuadrants) return active;
 		const sameQuadrant = active.filter((candidate) => candidate.quadrant === quadrant);
 		return this.state.groupByDomain
-			? sameQuadrant.filter((candidate) => candidate.domain === task.domain)
+			? sameQuadrant.filter((candidate) => candidate.domain === domainId)
 			: sameQuadrant;
 	}
 
@@ -827,7 +827,7 @@ export class TaskMatrixView extends ItemView {
 		if (crossQuadrant) await this.setQuadrant(dragged, target.quadrant);
 
 		const quadrant = crossQuadrant ? target.quadrant : dragged.quadrant;
-		const group = this.visualGroup(dragged, quadrant).filter(
+		const group = this.visualGroup(dragged, quadrant, target.domain).filter(
 			(candidate) => candidate.id !== dragged.id,
 		);
 		const index = group.findIndex((candidate) => candidate.id === target.id);
