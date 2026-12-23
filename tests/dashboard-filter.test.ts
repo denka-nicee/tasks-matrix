@@ -332,6 +332,29 @@ describe('вид: фильтр живёт в виде (§5.4)', () => {
 		expect(view.contentEl.querySelector('.task-matrix-filter-count')?.textContent).toBe('1');
 	});
 
+	it('раскрытие фильтров переживает перерисовку вида (смена порядка, поиск)', async () => {
+		const { view } = await openViewWith([reportQ1, letterQ1]);
+		(view.contentEl.querySelector('.task-matrix-filter-toggle') as HTMLButtonElement).click();
+		expect(view.contentEl.querySelector<HTMLElement>('.task-matrix-filters')!.hidden).toBe(false);
+
+		const auto = Array.from(
+			view.contentEl.querySelectorAll<HTMLButtonElement>('.task-matrix-segment'),
+		).find((button) => button.textContent === 'Авто')!;
+		auto.click();
+		await flush();
+		await flush();
+
+		expect(
+			view.contentEl.querySelector('.task-matrix-filter-toggle')!.getAttribute('aria-expanded'),
+		).toBe('true');
+		expect(view.contentEl.querySelector<HTMLElement>('.task-matrix-filters')!.hidden).toBe(false);
+
+		await typeSearch(view, 'отчёт');
+		expect(
+			view.contentEl.querySelector<HTMLElement>('.task-matrix-filters')!.hidden,
+		).toBe(false);
+	});
+
 	it('при активном фильтре «Выше»/«Ниже» в меню неактивны, перетаскивание не стартует', async () => {
 		const { view } = await openViewWith([reportQ1, letterQ1]);
 		await typeSearch(view, 'отчёт');

@@ -4,6 +4,7 @@
  */
 
 import type { Task } from '../model/types.js';
+import { parseDate } from '../core/dates.js';
 import { parseEffortMinutes } from '../core/effort.js';
 
 /** Диапазон дат в ISO `YYYY-MM-DD` (границы включительно); `null` — границы нет. */
@@ -36,8 +37,6 @@ export const EMPTY_FILTER: FilterState = {
 	effortMax: '',
 };
 
-const ISO_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-
 /** lowercase, `ё`→`е`, схлопывание пробелов (§5.1). */
 function normalize(text: string): string {
 	return text
@@ -57,9 +56,12 @@ function hasDueRange(filter: FilterState): boolean {
 	return filter.dueFrom !== null || filter.dueTo !== null;
 }
 
-/** Заданы ли границы трудозатрат хотя бы одним непустым вводом. */
+/** Заданы ли границы трудозатрат хотя бы одной разбираемой границей. */
 function hasEffortRange(filter: FilterState): boolean {
-	return filter.effortMin.trim() !== '' || filter.effortMax.trim() !== '';
+	return (
+		parseEffortMinutes(filter.effortMin) !== undefined ||
+		parseEffortMinutes(filter.effortMax) !== undefined
+	);
 }
 
 export function hasActiveFilters(filter: FilterState): boolean {
@@ -86,12 +88,20 @@ export function matchesQuery(task: Task, query: string): boolean {
 	return words.every((word) => text.includes(word));
 }
 
-/** Срок в диапазоне дат включительно (§5.8 п. 4). */
+/** Срок в диапазоне дат включительно (§5.8 п. 4): понимает `YYYY-MM-DD` и `DD.MM.YYYY`. */
 function matchesDueRange(due: string | undefined, from: string | null, to: string | null): boolean {
 	if (from === null && to === null) return true;
-	if (due === undefined || !ISO_DATE_RE.test(due)) return false;
-	if (from !== null && due < from) return false;
-	if (to !== null && due > to) return false;
+	if (due === undefined) return false;
+	const dueDate = parseDate(due);
+	if (dueDate === undefined) return false;
+	if (from !== null) {
+		const fromDate = parseDate(from);
+		if (fromDate !== undefined && dueDate.getTime() < fromDate.getTime()) return false;
+	}
+	if (to !== null) {
+		const toDate = parseDate(to);
+		if (toDate !== undefined && dueDate.getTime() > toDate.getTime()) return false;
+	}
 	return true;
 }
 

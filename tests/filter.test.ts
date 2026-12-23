@@ -148,6 +148,13 @@ describe('matchesFilter — срок: диапазон дат (§5.8 п. 4)', ()
 		expect(matchesFilter(makeTask({ due: 'не-дата' }), range, DUE_NOW)).toBe(false);
 	});
 
+	it('понимает срок в формате DD.MM.YYYY', () => {
+		expect(matchesFilter(makeTask({ due: '20.12.2026' }), range, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '15.12.2026' }), range, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '14.12.2026' }), range, DUE_NOW)).toBe(false);
+		expect(matchesFilter(makeTask({ due: '21.12.2026' }), range, DUE_NOW)).toBe(false);
+	});
+
 	it('пустые границы — фильтр не активен', () => {
 		expect(matchesFilter(makeTask({ due: undefined }), EMPTY_FILTER, DUE_NOW)).toBe(true);
 	});
@@ -181,10 +188,12 @@ describe('matchesFilter — трудозатраты: диапазон «от/д
 		expect(matchesFilter(makeTask({ effort: 'скоро' }), min)).toBe(false);
 	});
 
-	it('нечисловая граница игнорируется (граница не применяется)', () => {
+	it('нечисловая граница игнорируется (не применяется и не считается активной)', () => {
 		const bogus = { ...EMPTY_FILTER, effortMin: 'abc' };
 		expect(matchesFilter(makeTask({ effort: undefined }), bogus)).toBe(true);
 		expect(matchesFilter(makeTask({ effort: '15m' }), bogus)).toBe(true);
+		expect(countActiveFilters(bogus)).toBe(0);
+		expect(hasActiveFilters(bogus)).toBe(false);
 	});
 });
 

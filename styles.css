@@ -56,7 +56,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 /* Сегментированный переключатель: активный сегмент залит. */
 .task-matrix-segmented {
 	display: inline-flex;
-	gap: 2px;
+	gap: 4px;
 	padding: 2px;
 	border-radius: 8px;
 	background: var(--background-modifier-hover);
@@ -1095,7 +1095,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		flex-direction: row;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 3px 6px;
+		gap: 4px 8px;
 		padding: 4px 8px;
 	}
 
@@ -1126,7 +1126,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	}
 
 	.task-matrix-filter-field {
-		flex: 1 1 calc(50% - 8px);
+		flex: 1 1 100%;
 	}
 
 	.task-matrix-segmented {
@@ -1214,7 +1214,27 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		flex-direction: row;
 		flex-wrap: wrap;
 		width: 100%;
-		gap: 3px;
+		gap: 4px 8px;
+	}
+
+	/* «+» уходит в первую строку рядом с поиском — панель не растёт на строку (T039). */
+	.task-matrix-search {
+		flex: 1 1 auto;
+	}
+
+	.task-matrix-button-add {
+		order: 1;
+	}
+
+	.task-matrix-segmented,
+	.task-matrix-button-reset-order,
+	.task-matrix-tabs {
+		order: 2;
+	}
+
+	.task-matrix-filters,
+	.task-matrix-filter-hint {
+		order: 3;
 	}
 
 	.task-matrix-segmented {
@@ -1254,8 +1274,15 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		flex: 0 0 auto;
 		justify-content: center;
 		min-height: 28px;
+		min-width: 30px;
+		padding: 0 8px;
 		margin: 0;
 		font-size: var(--font-ui-smaller);
+	}
+
+	/* На узком — только «+» (подпись в aria-label): панель не растёт на лишнюю строку. */
+	.task-matrix-button-add-text {
+		display: none;
 	}
 
 	/* «Сбросить» в авторежиме на мобильных не нужен. */
@@ -1265,8 +1292,21 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 }
 
 /* ------------------------------------------------------------------ */
-/* Ультра-узкий вид (< 300 px ширины вида): каждая группа фильтров    */
-/* отдельной строкой, действия карточки переносятся под текст.        */
+/* Очень узкий вид (< 360 px): подпись фильтра над контролом, чтобы     */
+/* даты/поля диапазонов не обрезались (§5.8 п. 3–4, T039).              */
+/* ------------------------------------------------------------------ */
+
+@container task-matrix-view (max-width: 359px) {
+	.task-matrix-filter-field {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: 2px;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Ультра-узкий вид (< 300 px ширины вида): компактные отступы,        */
+/* действия карточки переносятся под текст; группы не растягиваются    */
+/* на всю строку, а переносятся естественно (§5.8 п. 7, T039).         */
 /* ------------------------------------------------------------------ */
 
 @container task-matrix-view (max-width: 299px) {
@@ -1275,16 +1315,12 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	}
 
 	.task-matrix-panel {
-		padding: 8px 10px;
-	}
-
-	.task-matrix-panel .task-matrix-segmented,
-	.task-matrix-panel .task-matrix-tabs {
-		flex: 1 1 100%;
+		padding: 4px 6px;
+		gap: 4px 6px;
 	}
 
 	.task-matrix-segment {
-		padding: 0 4px;
+		padding: 0 5px;
 	}
 
 	.task-matrix-tabs {
@@ -1292,10 +1328,10 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	}
 
 	.task-matrix-tab {
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 		min-width: 0;
-		padding: 0 6px;
-		font-size: var(--font-ui-smaller);
+		padding: 0 5px;
+		font-size: var(--font-smallest);
 	}
 
 	.task-matrix-card {

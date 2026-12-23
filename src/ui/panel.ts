@@ -196,6 +196,7 @@ export function renderPanel(
 	filterOptions?: PanelFilterOptions,
 ): HTMLElement {
 	const panel = createDiv({ cls: `${PREFIX}-panel` });
+	const trailing: HTMLElement[] = [];
 
 	// Поиск и фильтры (§4, §5.8): необязательны, без них панель прежняя.
 	const fo: PanelFilterOptions | undefined =
@@ -349,9 +350,11 @@ export function renderPanel(
 			searchWrap.appendChild(reset);
 		}
 		panel.appendChild(searchWrap);
-		panel.appendChild(filtersRow);
+		// Строка фильтров и подсказка — последними: их появление не сдвигает
+		// и не перестраивает строку поиска и контролы (§5.8 п. 2, T039).
+		trailing.push(filtersRow);
 		if (activeCount > 0) {
-			panel.appendChild(
+			trailing.push(
 				createDiv({
 					cls: `${PREFIX}-filter-hint`,
 					text: t('panel.filter.manual-order-hint'),
@@ -454,6 +457,8 @@ export function renderPanel(
 	add.appendChild(createSpan({ cls: `${PREFIX}-button-add-text`, text: t('panel.button.new-task') }));
 	add.addEventListener('click', () => actions.onAdd?.());
 	panel.appendChild(add);
+
+	for (const el of trailing) panel.appendChild(el);
 
 	container.appendChild(panel);
 	return panel;
