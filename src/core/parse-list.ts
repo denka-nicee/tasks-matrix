@@ -7,6 +7,7 @@
  * - Upper level: `^([-*+])\s+\[(.)\]\s+(.*)$` at indent 0.
  * - Statuses: `[ ]` todo, `[/]` doing, `[xX]` done, `[-]` canceled.
  * - Parameters: indented `- Key: value` lines with known en/ru aliases.
+ * - Indentation counts tabs as one unit (`\t` = 2 spaces).
  * - Multiline value: continuation lines indented more than the key, until
  *   the next known key or a line at/below the key's indent.
  * - Subtasks: checkbox lines with indent > 0; `canceled` counts in `total`
@@ -81,10 +82,59 @@ const CHECKBOX_RE = /^([-*+])\s+\[(.)\](\s+(.*))?$/;
 const PARAM_RE = /^[-*+]\s+([^:\n]+):\s*(.*)$/;
 const LINK_RE = /\[\[([^|\]]+)(?:\|([^\]]*))?\]\]/;
 const QUADRANT_RE = /^q[1-4]$/;
+const TAB_WIDTH = 2;
+const LIST_MARKER_RE = /^[-*+][ \t]+/;
 
-function indentOf(line: string): number {
-	const match = line.match(/^ */);
-	return match ? match[0].length : 0;
+/** Визуальный отступ строки и длина ведущих пробельных символов. */
+function leadingWhitespace(line: string): { width: number; length: number } {
+	let width = 0;
+	let index = 0;
+	while (index < line.length) {
+		const char = line[index];
+		if (char === ' ') width += 1;
+		else if (char === '\t') width += TAB_WIDTH;
+		else break;
+		index += 1;
+	}
+	return { width, length: index };
+}
+
+function dedentLine(line: string, amount: number): string {
+	if (amount <= 0) return line;
+	let width = 0;
+	let index = 0;
+	while (index < line.length) {
+		const char = line[index];
+		const charWidth = char === ' ' ? 1 : char === '\t' ? TAB_WIDTH : 0;
+		if (charWidth === 0 || width + charWidth > amount) break;
+		width += charWidth;
+		index += 1;
+	}
+	return line.slice(index);
+}
+
+function buildDescription(inline: string, rawLines: string[]): string {
+	const lines = [...rawLines];
+	while (lines.length > 0 && (lines[lines.length - 1] ?? '').trim() === '') {
+		lines.pop();
+	}
+	const hasInline = inline.trim() !== '';
+	if (!hasInline) {
+		while (lines.length > 0 && (lines[0] ?? '').trim() === '') {
+			lines.shift();
+		}
+	}
+	const widths = lines
+		.filter((line) => line.trim() !== '')
+		.map((line) => leadingWhitespace(line).width);
+	const commonIndent = widths.length > 0 ? Math.min(...widths) : 0;
+	const normalized = lines.map((line) => {
+		if (line.trim() === '') return '';
+		const dedented = dedentLine(line, commonIndent);
+		return dedented.replace(LIST_MARKER_RE, '').trimEnd();
+	});
+	const result = hasInline ? [inline.trimEnd(), ...normalized] : normalized;
+	return result.join('\n');
 }
 
 function statusOf(char: string): Status {
@@ -106,10 +156,6 @@ function statusOf(char: string): Status {
 function isValidParamValue(key: ListParam, value: string): boolean {
 	if (value.trim() === '') return true; // empty is allowed (user can fill later)
 	switch (key) {
-		case 'priority':
-			return /^(high|medium|low)$/i.test(value.trim());
-		case 'energy':
-			return /^(high|medium|low)$/i.test(value.trim());
 		case 'due':
 			return /^(\d{4}-\d{2}-\d{2}|\d{2}\.\d{2}\.\d{4})$/.test(value.trim());
 		case 'effort':
@@ -240,16 +286,22 @@ export function parseList(
 	let current: ListItem | null = null;
 	let openKey: ListParam | null = null;
 	let openIndent = 0;
-	const openValue: string[] = [];
+	let openInline = '';
+	const openLines: string[] = [];
 	const seenKeys = new Set<ListParam>(); // ключи, уже применённые для текущего пункта
 
 	function closeParam(item: ListItem | null): void {
 		if (openKey !== null && item !== null) {
-			applyParam(item, openKey, openValue.join('\n'));
+			const value =
+				openKey === 'description'
+					? buildDescription(openInline, openLines)
+					: [openInline, ...openLines.map((line) => line.trim()).filter((line) => line !== '')].join('\n');
+			applyParam(item, openKey, value);
 		}
 		openKey = null;
 		openIndent = 0;
-		openValue.length = 0;
+		openInline = '';
+		openLines.length = 0;
 	}
 
 	function startItem(): void {
@@ -259,8 +311,9 @@ export function parseList(
 	for (let index = 0; index < lines.length; index++) {
 		const line = lines[index];
 		if (line === undefined) continue;
-		const indent = indentOf(line);
-		const content = line.slice(indent);
+		const whitespace = leadingWhitespace(line);
+		const indent = whitespace.width;
+		const content = line.slice(whitespace.length);
 		const checkbox = content.match(CHECKBOX_RE);
 
 		if (checkbox !== null && indent === 0) {
@@ -278,6 +331,11 @@ export function parseList(
 
 		if (current === null) continue;
 
+		if (line.trim() === '') {
+			if (openKey === 'description') openLines.push(line);
+			continue;
+		}
+
 		if (checkbox !== null && indent > 0) {
 			closeParam(current);
 			addSubtask(current, checkbox[2] ?? ' ');
@@ -286,33 +344,30 @@ export function parseList(
 
 		if (indent > 0) {
 			const param = content.match(PARAM_RE);
-			if (param !== null) {
-				const key = ALIAS_TO_KEY[(param[1] ?? '').trim()];
-				if (key !== undefined) {
-					if (seenKeys.has(key)) {
-						// дубль ключа в одном пункте — помечаем и игнорируем значение.
-						if (current !== null) {
-							current.invalidParams = current.invalidParams ?? [];
-							current.invalidParams.push(`duplicate:${key}`);
-						}
-						continue;
-					}
-					closeParam(current);
-					openKey = key;
-					openIndent = indent;
-					openValue.length = 0;
-					openValue.push(param[2] ?? '');
-					seenKeys.add(key);
+			const paramKey =
+				param !== null ? ALIAS_TO_KEY[(param[1] ?? '').trim()] : undefined;
+			const descriptionContinuation =
+				openKey === 'description' && indent > openIndent;
+
+			if (!descriptionContinuation && param !== null && paramKey !== undefined) {
+				if (seenKeys.has(paramKey)) {
+					// дубль ключа в одном пункте — помечаем и игнорируем значение.
+					current.invalidParams = current.invalidParams ?? [];
+					current.invalidParams.push(`duplicate:${paramKey}`);
 					continue;
 				}
+				closeParam(current);
+				openKey = paramKey;
+				openIndent = indent;
+				openInline = param[2] ?? '';
+				openLines.length = 0;
+				seenKeys.add(paramKey);
+				continue;
 			}
 
-			if (
-				openKey !== null &&
-				indent > openIndent &&
-				line.trim() !== ''
-			) {
-				openValue.push(line.trim());
+			if (openKey !== null && indent > openIndent) {
+				if (openKey === 'description') openLines.push(line);
+				else openLines.push(line.trim());
 				continue;
 			}
 
@@ -323,7 +378,8 @@ export function parseList(
 			continue;
 		}
 
-		// indent === 0, не чекбокс: не пункт и не параметр — пропускаем.
+		// indent === 0, не чекбокс: новый заголовок/текст закрывает открытый параметр.
+		closeParam(current);
 	}
 
 	closeParam(current);
