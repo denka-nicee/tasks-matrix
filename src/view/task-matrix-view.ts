@@ -10,7 +10,7 @@
  * - меню доступно с клавиатуры, по правому клику и long-press (мобильные).
  */
 
-import { ItemView, Notice, TFile, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, MarkdownRenderer, Notice, TFile, type WorkspaceLeaf } from 'obsidian';
 
 import { TaskStore } from '../data/task-store.js';
 import type { Quadrant, Status, Task, TaskMatrixSettings } from '../model/types.js';
@@ -38,7 +38,8 @@ import { initialViewState, type ViewState } from './state.js';
 import { renderTaskMenu, type TaskMenuActions } from '../ui/task-menu.js';
 import { openTaskForm } from '../ui/task-form.js';
 import { openEditForm } from '../ui/edit-form.js';
-import { createDescriptionLoader, type DescriptionLoader } from '../ui/description.js';
+import { TaskPreviewPopover } from '../ui/preview-popover.js';
+import { flattenInlineMarkup } from '../ui/task-card.js';
 import { bindEscapeClose, bindOutsideClose, focusFirst } from '../ui/a11y.js';import { addDictionaryEntry } from '../settings/dictionaries.js';
 import { setLocale, t, type I18nKey } from '../i18n/index.js';
 
@@ -79,7 +80,7 @@ export class TaskMatrixView extends ItemView {
 	private menuTriggerAction = 'menu';
 	/** После записи из <select> меню переоткрывается, а не закрывается записью (P2-5). */
 	private menuReopen: { taskId: string; selectAction: string } | null = null;
-	private descriptions?: DescriptionLoader;
+	private previewPopover?: TaskPreviewPopover;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -117,6 +118,7 @@ export class TaskMatrixView extends ItemView {
 	protected async onClose(): Promise<void> {
 		this.unsubscribe?.();
 		this.unsubscribe = undefined;
+		this.previewPopover?.hide();
 		this.closeMenu(false);
 	}
 
@@ -195,6 +197,7 @@ export class TaskMatrixView extends ItemView {
 		const restoreTaskId = this.menuEl ? (reopen?.taskId ?? this.menuTaskId) : null;
 		const restoreAction = this.menuTriggerAction;
 		this.closeMenu(false);
+		this.previewPopover?.hide();
 		const doc = this.contentEl.ownerDocument;
 		const activeEl = doc?.activeElement;
 		let savedFocus: { kind: 'search' | 'select'; index: number; start: number | null; end: number | null } | null = null;
@@ -272,7 +275,11 @@ export class TaskMatrixView extends ItemView {
 				onOpenLink: (task) => void this.openTaskTarget(task),
 				onOpenSource: (task) => void this.openFile(task.filePath, task.line),
 				onMenu: (task, anchor) => this.openMenu(task, anchor),
-				onHover: (task, card) => this.loadDescription(task, card),
+				onPreview: (task, card, event) => this.openPreview(task, card, event),
+				priorities: dicts.priorities,
+				energies: dicts.energies,
+				renderInlineMarkdown: (markdown, el, sourcePath) =>
+					this.renderInlineMarkdown(markdown, el, sourcePath),
 				// При активном фильтре перетаскивание не стартует (§5.3.4).
 				onDropTask: filterActive
 					? undefined
@@ -287,6 +294,11 @@ export class TaskMatrixView extends ItemView {
 					},
 					onOpenLink: (task) => void this.openTaskTarget(task),
 					onOpenSource: (task) => void this.openFile(task.filePath, task.line),
+					priorities: dicts.priorities,
+					energies: dicts.energies,
+					onPreview: (task, card, event) => this.openPreview(task, card, event),
+					renderInlineMarkdown: (markdown, el, sourcePath) =>
+						this.renderInlineMarkdown(markdown, el, sourcePath),
 				});
 			},
 		});
@@ -473,18 +485,32 @@ export class TaskMatrixView extends ItemView {
 		await leaf.openFile(file, line !== undefined ? { eState: { line } } : undefined);
 	}
 
-	/** Ленивое описание при наведении: один раз на карточку, с кэшем (§7.12). */
-	private loadDescription(task: Task, card: HTMLElement): void {
-		if (card.dataset.descriptionLoaded === 'true') return;
-		card.dataset.descriptionLoaded = 'true';
-		if (!this.descriptions) this.descriptions = createDescriptionLoader(this.app);
-		const known = this.descriptions.peek(task.filePath);
-		if (known !== undefined) {
-			if (known !== '') card.title = known;
+	/**
+	 * Ctrl/Cmd-наведение (§5.4): заметка — штатное превью Obsidian через
+	 * `hover-link`, пункт списка — поповер с описанием только этого пункта.
+	 */
+	private openPreview(task: Task, card: HTMLElement, event: MouseEvent): void {
+		if (task.source === 'note') {
+			this.app.workspace.trigger('hover-link', {
+				event,
+				source: 'task-matrix',
+				hoverParent: this.leaf,
+				targetEl: card,
+				linktext: task.filePath,
+				sourcePath: task.filePath,
+			});
 			return;
 		}
-		void this.descriptions.load(task.filePath).then((text) => {
-			if (text) card.title = text;
+		if (!this.previewPopover) {
+			this.previewPopover = new TaskPreviewPopover(this.app, this);
+		}
+		this.previewPopover.show(task, card);
+	}
+
+	/** Инлайн-markdown заголовка карточки; без обёрток `<p>` и вложенных ссылок. */
+	private renderInlineMarkdown(markdown: string, el: HTMLElement, sourcePath: string): void {
+		void MarkdownRenderer.render(this.app, markdown, el, sourcePath, this).then(() => {
+			flattenInlineMarkup(el);
 		});
 	}
 

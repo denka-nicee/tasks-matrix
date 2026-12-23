@@ -48,6 +48,24 @@ export class Component {
 	}
 }
 
+/**
+ * Минимальный MarkdownRenderer: рендерит markdown текстом в `<p>`,
+ * чтобы тесты видели содержимое без реального движка Obsidian.
+ */
+export class MarkdownRenderer {
+	static async render(
+		_app: App,
+		markdown: string,
+		el: HTMLElement,
+		_sourcePath: string,
+		_component: Component,
+	): Promise<void> {
+		const p = el.ownerDocument.createElement('p');
+		p.textContent = markdown;
+		el.appendChild(p);
+	}
+}
+
 export interface Command {
 	id: string;
 	name: string;

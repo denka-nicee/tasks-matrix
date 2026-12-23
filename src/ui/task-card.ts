@@ -23,19 +23,44 @@ export interface CardActions {
 	onOpenSource?: (task: Task) => void;
 	/** Открыть меню действий задачи (кнопка «Действия», правый клик, long-press). */
 	onMenu?: (task: Task, anchor: HTMLElement) => void;
-	/** Ленивая подгрузка описания при наведении/фокусе (§7.12). */
-	onHover?: (task: Task, card: HTMLElement) => void;
+	/** Предпросмотр по Ctrl/Cmd-наведению (§5.4): заметка — штатное превью, пункт списка — поповер. */
+	onPreview?: (task: Task, card: HTMLElement, event: MouseEvent) => void;
 	/** Drag&drop: id перетаскиваемой задачи и позиция относительно цели. */
 	onDropTask?: (draggedId: string, target: Task, before: boolean) => void;
 	/** Быстрая смена приоритета по клику на чип. */
 	onSetPriority?: (task: Task, anchor: HTMLElement) => void;
+	/** Словари настроек для подписей чипов (§5.2 п. 2). */
+	priorities?: ReadonlyArray<{ id: string; label?: string }>;
+	energies?: ReadonlyArray<{ id: string; label?: string }>;
+	/** Инлайн-markdown заголовка; вызывается только для строк с разметкой. */
+	renderInlineMarkdown?: (markdown: string, el: HTMLElement, sourcePath: string) => void;
 }
 
 /** Перевод известного id словаря; неизвестный id показывается как есть. */
-function dictionaryLabel(prefix: 'priority' | 'energy', id: string): string {
+function dictionaryLabel(
+	prefix: 'priority' | 'energy',
+	id: string,
+	defs?: ReadonlyArray<{ id: string; label?: string }>,
+): string {
+	const label = defs?.find((def) => def.id === id)?.label;
+	if (label) return label;
 	const key = `value.${prefix}.${id}` as I18nKey;
 	const translated = t(key);
 	return translated === key ? id : translated;
+}
+
+/** Признаки инлайн-markdown в заголовке: без разметки заголовок остаётся текстом. */
+const INLINE_MARKDOWN_RE = /[*_`~=[\]\\]/;
+
+/** Снимает `<p>`-обёртки и ссылки с отрендеренного инлайн-markdown заголовка. */
+export function flattenInlineMarkup(el: HTMLElement): void {
+	for (const p of Array.from(el.querySelectorAll('p'))) {
+		while (p.firstChild) p.parentNode?.insertBefore(p.firstChild, p);
+		p.remove();
+	}
+	for (const a of Array.from(el.querySelectorAll('a'))) {
+		a.replaceWith(...Array.from(a.childNodes));
+	}
 }
 
 function dueLabel(due: string): string {
@@ -47,7 +72,7 @@ export function renderTaskCard(
 	task: Task,
 	actions: CardActions = {},
 ): HTMLElement {
-	const { id, displayTitle, source, filePath, line, quadrant, quadrantSource, boost, description, subtasks, status } = task;
+	const { id, displayTitle, source, filePath, line, quadrant, quadrantSource, boost, subtasks, status } = task;
 
 	// listitem — только внутри role="list" (P2-4); такие контейнеры во всех режимах ставит render.ts.
 	const inList = container.closest('[role="list"]') !== null;
@@ -87,23 +112,28 @@ export function renderTaskCard(
 		attr: {
 			href: task.linkPath ?? task.filePath,
 			...(line !== undefined ? { 'data-line': String(line) } : {}),
-			// Полное название всегда в title (P2-10); описание — второй строкой.
-			title: description ? `${displayTitle}\n${description}` : displayTitle,
 		},
-		text: displayTitle,
 	});
 	titleLink.setAttribute('data-action', 'open-link');
 	titleLink.setAttribute('aria-label', `${t('menu.open')}: ${displayTitle}`);
+	if (actions.renderInlineMarkdown && INLINE_MARKDOWN_RE.test(displayTitle)) {
+		actions.renderInlineMarkdown(displayTitle, titleLink, filePath);
+	} else {
+		titleLink.textContent = displayTitle;
+	}
 	if (actions.onOpenLink) {
 		titleLink.addEventListener('click', (event) => {
 			event.preventDefault();
 			actions.onOpenLink!(task);
 		});
 	}
-	if (actions.onHover) {
-		const request = (): void => actions.onHover!(task, card);
-		titleLink.addEventListener('mouseenter', request);
-		titleLink.addEventListener('focus', request);
+	if (actions.onPreview) {
+		// Без Ctrl/Cmd — тишина; предпросмотр открывается на движении мыши с
+		// зажатой модификацией, получатель сам схлопывает повторные вызовы.
+		card.addEventListener('mousemove', (event) => {
+			if (!(event.ctrlKey || event.metaKey) || event.buttons !== 0) return;
+			actions.onPreview!(task, card, event);
+		});
 	}
 	body.appendChild(titleLink);
 
@@ -126,7 +156,7 @@ export function renderTaskCard(
 		chip(undefined, task.domain, `${t('card.domain')}: ${task.domain}`, `${PREFIX}-chip--domain`);
 	}
 	if (task.priority) {
-		const label = dictionaryLabel('priority', task.priority);
+		const label = dictionaryLabel('priority', task.priority, actions.priorities);
 		if (actions.onSetPriority) {
 			const button = createEl('button', {
 				cls: `${PREFIX}-chip ${PREFIX}-chip--priority ${PREFIX}-chip--clickable`,
@@ -161,7 +191,7 @@ export function renderTaskCard(
 		chip(undefined, label, `${t('card.meta.effort')}: ${label}`);
 	}
 	if (task.energy) {
-		const label = dictionaryLabel('energy', task.energy);
+		const label = dictionaryLabel('energy', task.energy, actions.energies);
 		chip(
 			t('card.meta.energy'),
 			label,

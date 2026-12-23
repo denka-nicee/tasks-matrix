@@ -344,6 +344,12 @@ export function renderDashboard(
 		now?: Date;
 	},
 ): void {
+	// Прокрутка контейнера вида и содержимого переживает перерисовку (§5.10).
+	const previousContent = container.querySelector<HTMLElement>(`.${PREFIX}-content`);
+	const savedScrollTop = container.scrollTop;
+	const savedScrollLeft = container.scrollLeft;
+	const savedContentTop = previousContent?.scrollTop ?? 0;
+	const savedContentLeft = previousContent?.scrollLeft ?? 0;
 	container.replaceChildren();
 	const fragment = createFragment();
 	const rawActions = params.cardActions ?? {};
@@ -448,4 +454,8 @@ export function renderDashboard(
 
 	fragment.appendChild(content);
 	container.appendChild(fragment);
+	container.scrollTop = savedScrollTop;
+	container.scrollLeft = savedScrollLeft;
+	content.scrollTop = savedContentTop;
+	content.scrollLeft = savedContentLeft;
 }

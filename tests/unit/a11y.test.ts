@@ -198,7 +198,7 @@ describe('карточка — действия и aria (§7.8, FR-14, NFR-7)', 
 		expect(card.querySelector('.task-matrix-title')?.getAttribute('aria-label')).toBe('Open: Card');
 	});
 
-	it('иконки кнопок — SVG через setIcon, без текстовых символов; title заголовка — полное название', () => {
+	it('иконки кнопок — SVG через setIcon, без текстовых символов; заголовок — aria-label без title-описания', () => {
 		const root = mount();
 		const card = renderTaskCard(root, makeTask({ displayTitle: 'Long title', description: 'Details' }), {
 			onMenu: vi.fn(),
@@ -213,7 +213,8 @@ describe('карточка — действия и aria (§7.8, FR-14, NFR-7)', 
 		expect(card.querySelector('[data-action="open-source"] svg')?.getAttribute('data-icon')).toBe('external-link');
 		expect(card.querySelector('[data-action="menu"] svg')?.getAttribute('data-icon')).toBe('more-horizontal');
 
-		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBe('Long title\nDetails');
+		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBeNull();
+		expect(card.querySelector('.task-matrix-title')?.getAttribute('aria-label')).toBe('Open: Long title');
 	});
 
 	it('role="listitem" — только внутри role="list"', () => {
