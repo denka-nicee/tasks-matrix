@@ -11,7 +11,7 @@ const STATE = initialViewState({
 	view: { showQuadrants: true, groupByDomain: false, activeTab: 'active', manualOrder: false },
 });
 
-function renderWithFilter(filter: Partial<FilterState> = {}) {
+function renderWithFilter(filter: Partial<FilterState> = {}, extra: Record<string, unknown> = {}) {
 	const root = document.createElement('div');
 	document.body.appendChild(root);
 	const onFilterChange = vi.fn();
@@ -26,6 +26,7 @@ function renderWithFilter(filter: Partial<FilterState> = {}) {
 		domains: [{ id: 'work', label: 'Работа' }],
 		onFilterChange,
 		onFilterReset,
+		...extra,
 	});
 	return { root, onFilterChange, onFilterReset };
 }
@@ -72,11 +73,11 @@ describe('панель: поиск (§4, §5.3.6)', () => {
 	});
 });
 
-describe('панель: пять фильтров (§4)', () => {
-	it('у каждого <select> есть связанная видимая подпись', () => {
+describe('панель: фильтры (§4, §5.8)', () => {
+	it('у каждого <select> есть подпись; у полей-диапазонов — id и aria-label', () => {
 		const { root } = renderWithFilter();
 		const selects = root.querySelectorAll<HTMLSelectElement>('.task-matrix-filter-select');
-		expect(selects).toHaveLength(5);
+		expect(selects).toHaveLength(3);
 		for (const select of Array.from(selects)) {
 			expect(select.id).not.toBe('');
 			const label = root.querySelector<HTMLLabelElement>(`label[for="${select.id}"]`);
@@ -88,10 +89,22 @@ describe('панель: пять фильтров (§4)', () => {
 			expect(first.value).toBe('');
 			expect(first.textContent).toBe('Любой');
 		}
+		const inputs = root.querySelectorAll<HTMLInputElement>('.task-matrix-filter-input');
+		expect(inputs).toHaveLength(4);
+		for (const input of Array.from(inputs)) {
+			expect(input.id).not.toBe('');
+			expect((input.getAttribute('aria-label') ?? '').trim().length).toBeGreaterThan(0);
+		}
 	});
 
-	it('опции приоритета/домена/энергии — из переданных словарей, значения отражают фильтр', () => {
-		const { root } = renderWithFilter({ priority: 'high', domain: 'work', energy: 'low', due: 'week', effort: 'hour' });
+	it('опции приоритета/домена/энергии — из переданных словарей, значения фильтра отражаются', () => {
+		const { root } = renderWithFilter({
+			priority: 'high',
+			domain: 'work',
+			energy: 'low',
+			dueFrom: '2026-12-01',
+			effortMin: '15m',
+		});
 		const byId = (id: string) =>
 			Array.from(root.querySelectorAll<HTMLSelectElement>('select')).find((s) => s.id.endsWith(id));
 		expect(byId('filter-priority')!.value).toBe('high');
@@ -102,8 +115,12 @@ describe('панель: пять фильтров (§4)', () => {
 		]);
 		expect(byId('filter-domain')!.value).toBe('work');
 		expect(byId('filter-energy')!.value).toBe('low');
-		expect(byId('filter-due')!.value).toBe('week');
-		expect(byId('filter-effort')!.value).toBe('hour');
+		const inputBySuffix = (suffix: string) =>
+			Array.from(root.querySelectorAll<HTMLInputElement>('.task-matrix-filter-input')).find((i) =>
+				i.id.endsWith(suffix),
+			)!;
+		expect(inputBySuffix('filter-due-from').value).toBe('2026-12-01');
+		expect(inputBySuffix('filter-effort-from').value).toBe('15m');
 	});
 
 	it('изменение select вызывает onFilterChange с patch; «любой» — null', () => {
@@ -119,7 +136,7 @@ describe('панель: пять фильтров (§4)', () => {
 		expect(onFilterChange).toHaveBeenCalledWith({ priority: 'low' });
 	});
 
-	it('кнопка «Фильтры» раскрывает строку (aria-expanded / aria-controls), по умолчанию свёрнута', () => {
+	it('кнопка «Фильтр» раскрывает строку (aria-expanded / aria-controls), по умолчанию свёрнута', () => {
 		const { root } = renderWithFilter();
 		const toggle = root.querySelector<HTMLButtonElement>('.task-matrix-filter-toggle')!;
 		const controlsId = toggle.getAttribute('aria-controls')!;
@@ -135,6 +152,31 @@ describe('панель: пять фильтров (§4)', () => {
 		expect(toggle.getAttribute('aria-expanded')).toBe('false');
 		expect((row as HTMLElement).hidden).toBe(true);
 	});
+
+	it('раскрытое состояние приходит извне и переживает перерисовку (filtersOpen)', () => {
+		const onFiltersToggle = vi.fn();
+		const { root } = renderWithFilter({}, { filtersOpen: true, onFiltersToggle });
+		const toggle = root.querySelector<HTMLButtonElement>('.task-matrix-filter-toggle')!;
+		const row = root.querySelector<HTMLElement>('.task-matrix-filters')!;
+		expect(toggle.getAttribute('aria-expanded')).toBe('true');
+		expect(row.hidden).toBe(false);
+
+		toggle.click();
+		expect(toggle.getAttribute('aria-expanded')).toBe('false');
+		expect(row.hidden).toBe(true);
+		expect(onFiltersToggle).toHaveBeenCalledWith(false);
+	});
+
+	it('у кнопки «Фильтр» есть шеврон, у поля поиска — placeholder', () => {
+		const { root } = renderWithFilter();
+		expect(
+			root.querySelector('.task-matrix-filter-toggle .task-matrix-filter-chevron svg')?.getAttribute(
+				'data-icon',
+			),
+		).toBe('chevron-down');
+		const input = root.querySelector<HTMLInputElement>('.task-matrix-search-input')!;
+		expect(input.getAttribute('placeholder')).toBe('Поиск…');
+	});
 });
 
 describe('панель: счётчик, сброс, пояснение (§5.3.4–5.3.6)', () => {
@@ -142,7 +184,7 @@ describe('панель: счётчик, сброс, пояснение (§5.3.4�
 		const empty = renderWithFilter();
 		expect(empty.root.querySelector('.task-matrix-filter-count')).toBeNull();
 
-		const active = renderWithFilter({ query: 'отчёт', priority: 'high', due: 'week' });
+		const active = renderWithFilter({ query: 'отчёт', priority: 'high', dueFrom: '2026-12-01' });
 		const badge = active.root.querySelector('.task-matrix-filter-count');
 		expect(badge).not.toBeNull();
 		expect(badge!.textContent).toBe('3');

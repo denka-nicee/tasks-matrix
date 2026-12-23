@@ -122,13 +122,21 @@ describe('resolveEffectiveFilter: значение вне словаря (§5.3 
 		expect(eff.domain).toBe('Gone');
 	});
 
-	it('бакеты due/effort словарём не затрагиваются', () => {
+	it('диапазоны due/effort словарём не затрагиваются', () => {
 		const eff = resolveEffectiveFilter(
-			{ ...EMPTY_FILTER, due: 'week', effort: 'hour' },
+			{
+				...EMPTY_FILTER,
+				dueFrom: '2026-12-01',
+				dueTo: '2026-12-31',
+				effortMin: '15m',
+				effortMax: '1h',
+			},
 			dicts,
 		);
-		expect(eff.due).toBe('week');
-		expect(eff.effort).toBe('hour');
+		expect(eff.dueFrom).toBe('2026-12-01');
+		expect(eff.dueTo).toBe('2026-12-31');
+		expect(eff.effortMin).toBe('15m');
+		expect(eff.effortMax).toBe('1h');
 	});
 
 	it('рендер: домен вне словаря не пустит список и не покажет бейдж', () => {

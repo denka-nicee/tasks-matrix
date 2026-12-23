@@ -367,6 +367,9 @@ export function renderDashboard(
 		/** Поиск и фильтры (§5.3–§5.4); без них поведение прежнее. */
 		filter?: FilterState;
 		filterOptions?: PanelFilterOptions;
+		/** Строка фильтров раскрыта (состояние вида, §5.8 п. 2). */
+		filtersOpen?: boolean;
+		onFiltersToggle?: (open: boolean) => void;
 		priorities?: PanelFilterOption[];
 		energies?: PanelFilterOption[];
 		domains?: PanelFilterOption[];
@@ -437,7 +440,16 @@ export function renderDashboard(
 			completed: applyFilter(params.tasks.filter(isDone)).length,
 		},
 		effectiveFilter
-			? { filter: effectiveFilter, priorities, energies, domains, onFilterChange, onFilterReset }
+			? {
+					filter: effectiveFilter,
+					priorities,
+					energies,
+					domains,
+					filtersOpen: params.filtersOpen,
+					onFiltersToggle: params.onFiltersToggle,
+					onFilterChange,
+					onFilterReset,
+				}
 			: undefined,
 	);
 	fragment.appendChild(panel);

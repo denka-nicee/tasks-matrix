@@ -66,6 +66,8 @@ export class TaskMatrixView extends ItemView {
 	 * в `settings.view` не пишется и между сессиями не сохраняется.
 	 */
 	private filter: FilterState = { ...EMPTY_FILTER };
+	/** Строка фильтров раскрыта; переживает перерисовку панели (§5.8 п. 2). */
+	private filtersOpen = false;
 	private unsubscribe?: () => void;
 
 	/** Задачи последней сборки — источник порядка для «Выше»/«Ниже». */
@@ -166,11 +168,20 @@ export class TaskMatrixView extends ItemView {
 		return hasActiveFilters(this.effectiveFilter());
 	}
 
-	/** Восстанавливает фокус в поиске/селекте после перерисовки панели от ввода. */
-	private restoreFilterFocus(saved: { kind: 'search' | 'select'; index: number; start: number | null; end: number | null } | null): void {
+	/** Восстанавливает фокус в поиске/фильтре после перерисовки панели от ввода. */
+	private restoreFilterFocus(saved: {
+		kind: 'search' | 'select' | 'input';
+		index: number;
+		start: number | null;
+		end: number | null;
+	} | null): void {
 		if (!saved) return;
 		const selector =
-			saved.kind === 'search' ? '.task-matrix-search-input' : '.task-matrix-filter-select';
+			saved.kind === 'search'
+				? '.task-matrix-search-input'
+				: saved.kind === 'select'
+					? '.task-matrix-filter-select'
+					: '.task-matrix-filter-input';
 		const target = this.contentEl.querySelectorAll<HTMLElement>(selector)[saved.index];
 		if (!target) return;
 		target.focus();
@@ -198,13 +209,25 @@ export class TaskMatrixView extends ItemView {
 		this.previewPopover?.hide();
 		const doc = this.contentEl.ownerDocument;
 		const activeEl = doc?.activeElement;
-		let savedFocus: { kind: 'search' | 'select'; index: number; start: number | null; end: number | null } | null = null;
+		let savedFocus: {
+			kind: 'search' | 'select' | 'input';
+			index: number;
+			start: number | null;
+			end: number | null;
+		} | null = null;
 		if (activeEl instanceof HTMLInputElement && activeEl.classList.contains('task-matrix-search-input')) {
 			savedFocus = { kind: 'search', index: 0, start: activeEl.selectionStart, end: activeEl.selectionEnd };
 		} else if (activeEl instanceof HTMLSelectElement && activeEl.classList.contains('task-matrix-filter-select')) {
 			const selects = Array.from(this.contentEl.querySelectorAll('.task-matrix-filter-select'));
 			const index = selects.indexOf(activeEl);
 			if (index >= 0) savedFocus = { kind: 'select', index, start: null, end: null };
+		} else if (
+			activeEl instanceof HTMLInputElement &&
+			activeEl.classList.contains('task-matrix-filter-input')
+		) {
+			const inputs = Array.from(this.contentEl.querySelectorAll('.task-matrix-filter-input'));
+			const index = inputs.indexOf(activeEl);
+			if (index >= 0) savedFocus = { kind: 'input', index, start: null, end: null };
 		}
 
 		const tasks = await this.store.buildTasks(this.app, this.settings);
@@ -232,6 +255,10 @@ export class TaskMatrixView extends ItemView {
 			priorities: dicts.priorities,
 			energies: dicts.energies,
 			domains: dicts.domains,
+			filtersOpen: this.filtersOpen,
+			onFiltersToggle: (open) => {
+				this.filtersOpen = open;
+			},
 			onFilterChange,
 			onFilterReset,
 			panelActions: {
