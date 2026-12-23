@@ -8,7 +8,7 @@
  */
 
 import { createDiv, createEl, createSpan } from '../view/render.js';
-import type { Task } from '../model/types.js';
+import type { Quadrant, Task } from '../model/types.js';
 import { t, getLocale, type I18nKey } from '../i18n/index.js';
 import { formatDate, parseDate } from '../core/dates.js';
 import { formatEffort } from '../core/effort.js';
@@ -27,6 +27,8 @@ export interface CardActions {
 	onPreview?: (task: Task, card: HTMLElement, event: MouseEvent) => void;
 	/** Drag&drop: id перетаскиваемой задачи и позиция относительно цели. */
 	onDropTask?: (draggedId: string, target: Task, before: boolean) => void;
+	/** Drag&drop на тело квадранта (матрица): `setQuadrant` + ручной режим (§5.6). */
+	onDropQuadrant?: (draggedId: string, quadrant: Quadrant) => void;
 	/** Быстрая смена приоритета по клику на чип. */
 	onSetPriority?: (task: Task, anchor: HTMLElement) => void;
 	/** Словари настроек для подписей чипов (§5.2 п. 2). */

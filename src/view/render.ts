@@ -249,6 +249,40 @@ function renderMatrix(
 			quadrant.appendChild(cards);
 			renderCardSequence(cards, quadrantTasks, actions);
 		}
+		if (actions.onDropQuadrant) {
+			// Квадрант — цель перетаскивания: подсветка при наведении и drop на тело (§5.6).
+			const clearDrop = (): void => {
+				quadrant.classList.remove(`${PREFIX}-quadrant--drop-target`);
+			};
+			quadrant.addEventListener('dragover', (event) => {
+				event.preventDefault();
+				if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+				quadrant.classList.add(`${PREFIX}-quadrant--drop-target`);
+			});
+			quadrant.addEventListener('dragleave', (event) => {
+				const related = event.relatedTarget as Node | null;
+				if (related && quadrant.contains(related)) return;
+				clearDrop();
+			});
+			quadrant.addEventListener('drop', (event) => {
+				event.preventDefault();
+				clearDrop();
+				const target = event.target as HTMLElement | null;
+				// Карточки и зоны вставки обрабатывают свой drop сами (onDropTask).
+				if (
+					target &&
+					typeof target.closest === 'function' &&
+					target.closest('.task-matrix-card, .task-matrix-drop-zone')
+				) {
+					return;
+				}
+				const draggedId =
+					event.dataTransfer?.getData('application/x-task-matrix') ||
+					event.dataTransfer?.getData('text/plain');
+				if (!draggedId) return;
+				actions.onDropQuadrant?.(draggedId, id);
+			});
+		}
 		grid.appendChild(quadrant);
 	}
 	container.appendChild(grid);

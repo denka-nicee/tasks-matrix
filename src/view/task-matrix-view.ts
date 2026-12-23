@@ -284,6 +284,9 @@ export class TaskMatrixView extends ItemView {
 				onDropTask: filterActive
 					? undefined
 					: (draggedId, target, before) => void this.dropTask(draggedId, target, before),
+				onDropQuadrant: filterActive
+					? undefined
+					: (draggedId, quadrant) => void this.dropToQuadrant(draggedId, quadrant),
 				onSetPriority: (task, anchor) => this.openPriorityMenu(task, anchor),
 			},
 			completedRenderer: (content, filtered) => {
@@ -706,16 +709,27 @@ export class TaskMatrixView extends ItemView {
 	/* Ручной порядок                                                     */
 	/* ------------------------------------------------------------------ */
 
-	/** Визуальная группа задачи: активные задачи того же квадранта/домена. */
-	private visualGroup(task: Task): Task[] {
+	/**
+	 * Активные задачи визуальной группы: того же квадранта/домена
+	 * (или все в режиме списка). `quadrant` — целевой квадрант для drop.
+	 */
+	private visualGroup(task: Task, quadrant: Quadrant | undefined = task.quadrant): Task[] {
 		const active = this.tasks.filter(
 			(candidate) => candidate.status === 'todo' || candidate.status === 'doing',
 		);
 		if (!this.state.showQuadrants) return active;
-		const sameQuadrant = active.filter((candidate) => candidate.quadrant === task.quadrant);
+		const sameQuadrant = active.filter((candidate) => candidate.quadrant === quadrant);
 		return this.state.groupByDomain
 			? sameQuadrant.filter((candidate) => candidate.domain === task.domain)
 			: sameQuadrant;
+	}
+
+	/** Включает ручной режим и сохраняет настройку (§5.6 п. 2). */
+	private enableManualMode(): void {
+		if (this.state.manualOrder) return;
+		this.state.manualOrder = true;
+		this.settings.view.manualOrder = true;
+		this.persist?.();
 	}
 
 	/**
@@ -801,32 +815,50 @@ export class TaskMatrixView extends ItemView {
 		this.refresh();
 	}
 
-	/** Drag&drop: переносит задачу к цели и включает ручной порядок. */
+	/** Drag&drop на карточку: порядок в группе; между квадрантами — ещё и ручной квадрант (§5.6). */
 	private async dropTask(draggedId: string, target: Task, before: boolean): Promise<void> {
 		if (this.isFilterActive()) return;
 		const dragged = this.tasks.find((candidate) => candidate.id === draggedId);
 		if (dragged === undefined || dragged.id === target.id) return;
 
-		if (!this.state.manualOrder) {
-			this.state.manualOrder = true;
-			this.settings.view.manualOrder = true;
-			this.persist?.();
-		}
+		this.enableManualMode();
 
-		const group = this.visualGroup(dragged).filter((candidate) => candidate.id !== dragged.id);
+		const crossQuadrant = this.state.showQuadrants && dragged.quadrant !== target.quadrant;
+		if (crossQuadrant) await this.setQuadrant(dragged, target.quadrant);
+
+		const quadrant = crossQuadrant ? target.quadrant : dragged.quadrant;
+		const group = this.visualGroup(dragged, quadrant).filter(
+			(candidate) => candidate.id !== dragged.id,
+		);
 		const index = group.findIndex((candidate) => candidate.id === target.id);
 		if (index === -1) return;
 		const insertAt = before ? index : index + 1;
 		await this.writePosition(dragged, group[insertAt - 1], group[insertAt]);
 	}
 
-	/** Сбрасывает все ручные поправки (boost) у активных задач. */
+	/** Drag&drop на тело квадранта: ручной квадрант + ручной режим, boost не меняется (§5.6 п. 2). */
+	private async dropToQuadrant(draggedId: string, quadrant: Quadrant): Promise<void> {
+		if (this.isFilterActive()) return;
+		const dragged = this.tasks.find((candidate) => candidate.id === draggedId);
+		if (dragged === undefined || dragged.quadrant === quadrant) return;
+		this.enableManualMode();
+		await this.setQuadrant(dragged, quadrant);
+	}
+
+	/** Сбрасывает ручные поправки: boost и ручные квадранты активных задач (§5.6 п. 4). */
 	private async resetManualOrder(): Promise<void> {
 		const tasks = this.tasks.filter(
-			(task) => (task.boost ?? 0) !== 0 && (task.status === 'todo' || task.status === 'doing'),
+			(task) =>
+				(task.status === 'todo' || task.status === 'doing') &&
+				((task.boost ?? 0) !== 0 || task.manualQuadrant !== undefined),
 		);
 		for (const task of tasks) {
-			await resetBoost(this.app, task, this.resolveFile(task));
+			if ((task.boost ?? 0) !== 0) {
+				await resetBoost(this.app, task, this.resolveFile(task));
+			}
+			if (task.manualQuadrant !== undefined) {
+				await this.setQuadrant(task, 'auto');
+			}
 			this.store.invalidateFile(task.filePath);
 		}
 		this.refresh();
