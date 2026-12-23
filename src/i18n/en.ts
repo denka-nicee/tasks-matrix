@@ -97,6 +97,7 @@ export const en = {
 	'panel.grouping.domain': 'By domain',
 	'panel.tabs.label': 'Tasks',
 	'panel.button.new-task': 'New task',
+	'panel.button.new-task-short': 'Task',
 	'panel.order.label': 'Order',
 	'panel.order.auto': 'Auto',
 	'panel.order.manual': 'Manual',

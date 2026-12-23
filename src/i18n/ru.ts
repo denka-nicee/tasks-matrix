@@ -97,6 +97,7 @@ export const ru = {
 	'panel.grouping.domain': 'По доменам',
 	'panel.tabs.label': 'Задачи',
 	'panel.button.new-task': 'Новая задача',
+	'panel.button.new-task-short': 'Задача',
 	'panel.order.label': 'Порядок',
 	'panel.order.auto': 'Авто',
 	'panel.order.manual': 'Ручной',

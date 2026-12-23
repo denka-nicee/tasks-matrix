@@ -14,6 +14,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	outline: none;
 	container-type: inline-size;
 	container-name: task-matrix-view;
+	/* Резерв под скроллбар: его появление не сжимает ширину и не сдвигает панель (T039). */
+	scrollbar-gutter: stable;
 }
 
 /* Единый видимый фокус для интерактивных элементов вида (WCAG 2.4.7).
@@ -155,6 +157,11 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	line-height: 1;
 }
 
+.task-matrix-button-add-short {
+	display: none;
+	line-height: 1;
+}
+
 .task-matrix-button-reset-order {
 	display: inline-flex;
 	align-items: center;
@@ -201,7 +208,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	font-size: var(--font-ui-small);
 	color: var(--text-normal);
 	background: var(--background-modifier-form-field);
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--background-modifier-border-hover);
 	border-radius: 6px;
 }
 
@@ -218,7 +225,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	line-height: 1.2;
 	color: var(--text-normal);
 	background: transparent;
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--background-modifier-border-hover);
 	border-radius: 8px;
 	cursor: pointer;
 	white-space: nowrap;
@@ -281,14 +288,19 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	display: none;
 }
 
-/* Поля фильтров выровнены: подпись фиксированной ширины, контрол 1fr (§5.8 п. 3). */
+/* Поля фильтров: подпись рядом со своим контролом; поля диапазонов шире,
+   чтобы даты не обрезались. На узком — фиксированная колонка подписи (§5.8 п. 3). */
 .task-matrix-filter-field {
 	display: grid;
-	grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr);
+	grid-template-columns: max-content minmax(0, 1fr);
 	align-items: center;
 	column-gap: 8px;
 	flex: 1 1 160px;
 	min-width: 0;
+}
+
+.task-matrix-filter-field--range {
+	flex: 1.7 1 290px;
 }
 
 .task-matrix-filter-select,
@@ -300,7 +312,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	font-size: var(--font-ui-small);
 	color: var(--text-normal);
 	background: var(--background-modifier-form-field);
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--background-modifier-border-hover);
 	border-radius: 6px;
 }
 
@@ -1126,6 +1138,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	}
 
 	.task-matrix-filter-field {
+		grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr);
 		flex: 1 1 100%;
 	}
 
@@ -1190,6 +1203,10 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 
 /* Увеличенные тач-цели — только на сенсорных устройствах, не в узкой панели десктопа. */
 @media (pointer: coarse) {
+	.task-matrix-card-actions {
+		opacity: 1;
+	}
+
 	.task-matrix-icon-button {
 		width: 44px;
 		height: 44px;
@@ -1246,7 +1263,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	.task-matrix-segment {
 		flex: 0 1 auto;
 		min-height: 28px;
-		padding: 0 5px;
+		padding: 0 4px;
 		font-size: var(--font-smallest);
 	}
 
@@ -1280,9 +1297,13 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		font-size: var(--font-ui-smaller);
 	}
 
-	/* На узком — только «+» (подпись в aria-label): панель не растёт на лишнюю строку. */
+	/* На узком — короткая подпись «+ Задача»: понятно, что добавляет кнопка. */
 	.task-matrix-button-add-text {
 		display: none;
+	}
+
+	.task-matrix-button-add-short {
+		display: inline;
 	}
 
 	/* «Сбросить» в авторежиме на мобильных не нужен. */
@@ -1316,7 +1337,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 
 	.task-matrix-panel {
 		padding: 4px 6px;
-		gap: 4px 6px;
+		gap: 4px 8px;
 	}
 
 	.task-matrix-segment {

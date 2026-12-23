@@ -451,10 +451,15 @@ export function renderPanel(
 	// Создание задачи — отдельная акцентная кнопка.
 	const add = createEl('button', {
 		cls: `${PREFIX}-button-add`,
-		attr: { type: 'button', 'aria-label': t('panel.button.new-task') },
+		attr: {
+			type: 'button',
+			'aria-label': t('panel.button.new-task'),
+			title: t('panel.button.new-task'),
+		},
 	});
 	add.appendChild(createSpan({ cls: `${PREFIX}-button-add-icon`, text: '+' }));
 	add.appendChild(createSpan({ cls: `${PREFIX}-button-add-text`, text: t('panel.button.new-task') }));
+	add.appendChild(createSpan({ cls: `${PREFIX}-button-add-short`, text: t('panel.button.new-task-short') }));
 	add.addEventListener('click', () => actions.onAdd?.());
 	panel.appendChild(add);
 

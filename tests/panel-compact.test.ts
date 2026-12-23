@@ -65,4 +65,24 @@ describe('T037: компактная панель (§5.8)', () => {
 		expect(root.querySelectorAll('.task-matrix-tab')).toHaveLength(2);
 		expect(root.querySelector('.task-matrix-button-add')).not.toBeNull();
 	});
+
+	it('строка фильтров и подсказка идут последними — раскрытие не сдвигает контролы', () => {
+		const root = renderWithFilter(true);
+		const children = Array.from(root.querySelector('.task-matrix-panel')!.children);
+		const classes = children.map((c) => c.className);
+		expect(classes.at(-2)).toContain('task-matrix-filters');
+		expect(classes.at(-1)).toContain('task-matrix-filter-hint');
+		expect(classes.indexOf('task-matrix-filters')).toBeGreaterThan(
+			classes.findIndex((c) => c.includes('task-matrix-button-add')),
+		);
+	});
+
+	it('кнопка добавления: aria-label и title «New task», короткая подпись для узкого', () => {
+		const root = renderWithFilter(false);
+		const add = root.querySelector('.task-matrix-button-add')!;
+		expect(add.getAttribute('aria-label')).toBe('New task');
+		expect(add.getAttribute('title')).toBe('New task');
+		expect(add.querySelector('.task-matrix-button-add-short')?.textContent).toBe('Task');
+		expect(add.querySelector('.task-matrix-button-add-text')?.textContent).toBe('New task');
+	});
 });
