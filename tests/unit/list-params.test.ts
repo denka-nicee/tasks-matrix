@@ -15,7 +15,7 @@ describe('list params (§7.10)', () => {
 
 	it('новый пункт содержит параметры, идентификатор и курсор в заголовке', () => {
 		const built = buildNewListItem(0, '-', 'en');
-		expect(built.text).toContain('\n- [ ] \n  - Priority: \n  - Due: \n  - Effort: \n  - Energy: ');
+		expect(built.text).toContain('\n- [ ] \n  - Priority: \n  - Due: \n  - Effort: \n  - Energy: \n  - Description: ');
 		expect(built.text).toMatch(/\n  - Id: tm-[a-z0-9]+$/);
 		expect(built.lineDelta).toBe(1);
 		expect(built.cursorCh).toBe('- [ ] '.length);
@@ -25,6 +25,7 @@ describe('list params (§7.10)', () => {
 		const built = buildNewListItem(4, '*', 'ru');
 		expect(built.text).toContain('    * [ ] ');
 		expect(built.text).toContain('      - Priority: ');
+		expect(built.text).toContain('      - Description: ');
 		expect(built.text).toMatch(/\n      - Id: tm-[a-z0-9]+$/);
 		expect(built.cursorCh).toBe('    * [ ] '.length);
 	});

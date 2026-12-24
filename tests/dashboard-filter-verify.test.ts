@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Независимые проверки T032 (тестировщик): пробелы поверх dashboard-filter.test.ts —
  * переключение вкладки/режима в виде, повторное открытие, completedRenderer,
  * значения вне словаря по каждому словарю, гарды move/dropTask без записи.
@@ -29,9 +29,11 @@ import { EMPTY_FILTER } from '../src/view/filter.js';
 import { initialViewState } from '../src/view/state.js';
 import { DEFAULT_SETTINGS } from '../src/model/defaults.js';
 import { setLocale, t } from '../src/i18n/index.js';
+import { setMockLanguage } from './mocks/obsidian.js';
 import type { Task, TaskMatrixSettings } from '../src/model/types.js';
 
 setLocale('ru');
+setMockLanguage('ru');
 
 const baseTask = (overrides: Partial<Task>): Task => ({
 	id: 'note:Tasks/A.md',
@@ -107,28 +109,45 @@ beforeEach(() => {
 });
 
 describe('resolveEffectiveFilter: значение вне словаря (§5.3 п.7)', () => {
-	it('домен и энергия вне словаря → null; в словаре → значение', () => {
+	it('домен и энергия вне словаря отбрасываются; в словаре — остаются', () => {
 		const eff = resolveEffectiveFilter(
-			{ ...EMPTY_FILTER, domain: 'Gone', energy: 'gone', priority: 'high' },
+			{ ...EMPTY_FILTER, domain: ['Gone'], energy: ['gone'], priority: ['high'] },
 			dicts,
 		);
-		expect(eff.domain).toBeNull();
-		expect(eff.energy).toBeNull();
-		expect(eff.priority).toBe('high');
+		expect(eff.domain).toEqual([]);
+		expect(eff.energy).toEqual([]);
+		expect(eff.priority).toEqual(['high']);
 	});
 
-	it('словарь не задан (undefined) → значение не отсекается', () => {
-		const eff = resolveEffectiveFilter({ ...EMPTY_FILTER, domain: 'Gone' }, {});
-		expect(eff.domain).toBe('Gone');
+	it('словарь не задан (undefined) → значения не отсекаются', () => {
+		const eff = resolveEffectiveFilter({ ...EMPTY_FILTER, domain: ['Gone'] }, {});
+		expect(eff.domain).toEqual(['Gone']);
 	});
 
-	it('бакеты due/effort словарём не затрагиваются', () => {
+	it('частично известные значения: остаются только id из словаря', () => {
 		const eff = resolveEffectiveFilter(
-			{ ...EMPTY_FILTER, due: 'week', effort: 'hour' },
+			{ ...EMPTY_FILTER, priority: ['high', 'gone'], domain: ['Work', 'Gone'] },
 			dicts,
 		);
-		expect(eff.due).toBe('week');
-		expect(eff.effort).toBe('hour');
+		expect(eff.priority).toEqual(['high']);
+		expect(eff.domain).toEqual(['Work']);
+	});
+
+	it('диапазоны due/effort словарём не затрагиваются', () => {
+		const eff = resolveEffectiveFilter(
+			{
+				...EMPTY_FILTER,
+				dueFrom: '2026-12-01',
+				dueTo: '2026-12-31',
+				effortMin: '15m',
+				effortMax: '1h',
+			},
+			dicts,
+		);
+		expect(eff.dueFrom).toBe('2026-12-01');
+		expect(eff.dueTo).toBe('2026-12-31');
+		expect(eff.effortMin).toBe('15m');
+		expect(eff.effortMax).toBe('1h');
 	});
 
 	it('рендер: домен вне словаря не пустит список и не покажет бейдж', () => {
@@ -137,7 +156,7 @@ describe('resolveEffectiveFilter: значение вне словаря (§5.3 
 			tasks: allTasks,
 			state: stateOf(true, false),
 			hasRoot: true,
-			filter: { ...EMPTY_FILTER, domain: 'Gone' },
+			filter: { ...EMPTY_FILTER, domain: ['Gone'] },
 			...dicts,
 		});
 		expect(container.querySelectorAll('.task-matrix-card')).toHaveLength(3);

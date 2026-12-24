@@ -6,8 +6,8 @@
  * - `getControlValue`/`setControlValue` map dotted keys onto
  *   `TaskMatrixSettings` and persist through `saveSettings` (T003), refreshing
  *   open dashboard views (`settings-page.ts`).
- * - Dictionaries are `type: 'list'`; adding opens a modal, editing/deleting/
- *   reordering persist immediately.
+ * - Dictionaries are `type: 'list'`; adding opens a modal, editing/deleting
+ *   persist immediately; entries auto-sort by weight (§5.14).
  * - Domains are configured by folders and `_domain.md` in the vault; the
  *   settings tab does not create them.
  */
@@ -26,11 +26,22 @@ import type {
 import type {
 	EnergyDef,
 	PriorityDef,
+	Task,
 	TaskMatrixSettings,
 } from '../model/types.js';
 import { t } from '../i18n/index.js';
 import { openOverlay } from '../ui/overlay.js';
-import { createDiv, createEl } from '../view/render.js';
+import { openDictionaryEntryModal } from '../ui/dictionary-modal.js';
+import { createDiv, createEl, createSpan } from '../view/render.js';
+import {
+	DEFAULT_ENERGIES,
+	DEFAULT_PRIORITIES,
+	dictionaryEntryLabel,
+	nearestEntry,
+	sortDictionaryEntries,
+} from './dictionaries.js';
+import { DEFAULT_SETTINGS } from '../model/defaults.js';
+import { findTasksUsingValue, reassignTasks } from './dictionary-reassign.js';
 import {
 	persistSettings,
 	readSettingValue,
@@ -57,7 +68,7 @@ function dictionaryHeading(kind: DictionaryKind): string {
 }
 
 function numericLabel(kind: DictionaryKind): string {
-	if (kind === 'priorities') return t('settings.dictionary.score');
+	if (kind === 'priorities') return t('settings.dictionary.weight');
 	return t('settings.dictionary.value');
 }
 
@@ -75,103 +86,12 @@ function setNumericValue(
 	else (entry as EnergyDef).value = value;
 }
 
-function buildEntry(
-	kind: DictionaryKind,
-	id: string,
-	value: number,
-	label?: string,
-): DictionaryEntry {
-	if (kind === 'priorities') return { id, score: value, label };
-	return { id, value, label };
+function entryLabel(entry: DictionaryEntry): string {
+	return entry.label ?? entry.id;
 }
 
-/**
- * Modal form for adding a dictionary entry: `id`, numeric value
- * (`score`/`hours`/`value`) and an optional label.
- *
- * Rendered through `openOverlay` (T024, §3 P1-1): the dialog is created in
- * the **active** document (the settings popout window), not in the main
- * window's `document.body`, and gets focus trapping/Escape/focus return
- * from the shared overlay (T023). Each label is bound to its field via
- * `for`/`id` (§4 P2-7), so clicking the label focuses the field.
- */
-function openDictionaryEntryModal(
-	kind: DictionaryKind,
-	onSubmit: (entry: DictionaryEntry) => void,
-): void {
-	const modal = createDiv({ cls: `${PREFIX}-dictionary-modal` });
-	modal.appendChild(
-		createEl('h2', { cls: `${PREFIX}-modal-title`, text: dictionaryHeading(kind) }),
-	);
-
-	const field = (label: string, type: string, key: string): HTMLInputElement => {
-		const inputId = `${PREFIX}-dictionary-${kind}-${key}`;
-		const wrap = createDiv({ cls: `${PREFIX}-modal-field` });
-		wrap.appendChild(
-			createEl('label', {
-				cls: `${PREFIX}-modal-label`,
-				text: label,
-				attr: { for: inputId },
-			}),
-		);
-		const input = createEl('input', {
-			cls: `${PREFIX}-modal-input`,
-			attr: { id: inputId, type },
-		}) as HTMLInputElement;
-		wrap.appendChild(input);
-		modal.appendChild(wrap);
-		return input;
-	};
-
-	const idInput = field('id', 'text', 'id');
-	const valueInput = field(numericLabel(kind), 'number', 'value');
-	const labelInput = field('label', 'text', 'label');
-
-	const error = createDiv({
-		cls: `${PREFIX}-modal-error`,
-		attr: { role: 'alert' },
-	});
-	modal.appendChild(error);
-
-	const buttons = createDiv({ cls: `${PREFIX}-modal-buttons` });
-	const cancelButton = createEl('button', {
-		cls: `${PREFIX}-modal-cancel`,
-		attr: { type: 'button' },
-		text: t('form.button.cancel'),
-	});
-	const submitButton = createEl('button', {
-		cls: `${PREFIX}-modal-submit`,
-		attr: { type: 'button' },
-		text: t('form.button.submit'),
-	});
-	buttons.appendChild(cancelButton);
-	buttons.appendChild(submitButton);
-	modal.appendChild(buttons);
-
-	let handle: ReturnType<typeof openOverlay> | undefined;
-	const close = (): void => {
-		handle?.close();
-	};
-
-	cancelButton.addEventListener('click', close);
-	submitButton.addEventListener('click', () => {
-		const id = idInput.value.trim();
-		const numeric = Number(valueInput.value);
-		if (!id) {
-			error.textContent = t('form.error.emptyTitle');
-			idInput.focus();
-			return;
-		}
-		if (!Number.isFinite(numeric)) {
-			error.textContent = t('notice.error');
-			valueInput.focus();
-			return;
-		}
-		onSubmit(buildEntry(kind, id, numeric, labelInput.value.trim() || undefined));
-		close();
-	});
-
-	handle = openOverlay(modal);
+function dictionaryKindOf(kind: DictionaryKind): 'priority' | 'energy' {
+	return kind === 'priorities' ? 'priority' : 'energy';
 }
 
 export class TaskMatrixSettingTab extends PluginSettingTab {
@@ -199,19 +119,6 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 							key: 'tasksRoot',
 							defaultValue: 'Tasks',
 							placeholder: 'Tasks',
-						},
-					},
-					{
-						name: t('settings.locale'),
-						control: {
-							type: 'dropdown',
-							key: 'locale',
-							defaultValue: 'auto',
-							options: {
-								auto: t('settings.locale.auto'),
-								en: t('settings.locale.en'),
-								ru: t('settings.locale.ru'),
-							},
 						},
 					},
 					{
@@ -271,7 +178,14 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 				],
 			},
 			this.dictionaryList('priorities'),
+			this.dictionaryResetAction('priorities'),
 			this.dictionaryList('energies'),
+			this.dictionaryResetAction('energies'),
+			{
+				type: 'group',
+				heading: t('settings.section.reset'),
+				items: [this.resetAllAction()],
+			},
 		];
 	}
 
@@ -281,6 +195,8 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 
 	async setControlValue(key: string, value: unknown): Promise<void> {
 		writeSettingValue(this.settings, key, value);
+		// Порядок энергий зависит от направления (§5.14 п. 2).
+		if (key === 'scoring.energyDirection') this.sortDictionary('energies');
 		await persistSettings(this.settingsPlugin, this.app);
 	}
 
@@ -294,12 +210,13 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 		if (id === '' || list.some((item) => item.id === id)) return false;
 		entry.id = id;
 		list.push(entry);
+		this.sortDictionary(kind);
 		await this.persistDictionary();
 		this.update();
 		return true;
 	}
 
-	/** Updates a dictionary entry's label/numeric value and persists. */
+	/** Updates a dictionary entry's label/numeric value, re-sorts and persists. */
 	async updateEntry(
 		kind: DictionaryKind,
 		index: number,
@@ -310,42 +227,73 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 		if (patch.label !== undefined) {
 			entry.label = patch.label === '' ? undefined : patch.label;
 		}
-		if (patch.value !== undefined) setNumericValue(kind, entry, patch.value);
-		// Inline edits persist without re-rendering: rebuilding the list on every
-		// keystroke would drop focus from the active input.
-		await this.persistDictionary();
-	}
-
-	/** Removes a dictionary entry and persists. */
-	async deleteEntry(kind: DictionaryKind, index: number): Promise<void> {
-		const list = this.dictionary(kind) as DictionaryEntry[];
-		if (index < 0 || index >= list.length) return;
-		list.splice(index, 1);
-		await this.persistDictionary();
-		this.update();
-	}
-
-	/** Moves a dictionary entry and persists. */
-	async reorderEntry(
-		kind: DictionaryKind,
-		oldIndex: number,
-		newIndex: number,
-	): Promise<void> {
-		const list = this.dictionary(kind) as DictionaryEntry[];
-		if (
-			oldIndex < 0 ||
-			oldIndex >= list.length ||
-			newIndex < 0 ||
-			newIndex >= list.length ||
-			oldIndex === newIndex
-		) {
+		if (patch.value !== undefined) {
+			setNumericValue(kind, entry, patch.value);
+			this.sortDictionary(kind);
+			await this.persistDictionary();
+			// Вес меняет порядок → перерисовка в отсортированном виде (§5.14 п. 2).
+			this.update();
 			return;
 		}
-		const [moved] = list.splice(oldIndex, 1);
-		if (moved === undefined) return;
-		list.splice(newIndex, 0, moved);
+		// Переименование не меняет порядок: сохраняем без перерисовки, чтобы
+		// фокус в поле не терялся (§5.2 п. 6).
+		await this.persistDictionary();
+	}
+
+	/**
+	 * Удаляет запись словаря (§5.2 п. 7, 9): если значение используется в
+	 * задачах — диалог переназначения (авто/вручную); последняя запись
+	 * очищает поле в задачах без диалога.
+	 */
+	async deleteEntry(kind: DictionaryKind, index: number): Promise<void> {
+		const list = this.dictionary(kind) as DictionaryEntry[];
+		const entry = list[index];
+		if (entry === undefined) return;
+		const dictKind = dictionaryKindOf(kind);
+		const affected = await findTasksUsingValue(this.app, this.settings, dictKind, entry.id);
+		if (affected.length === 0) {
+			list.splice(index, 1);
+			await this.persistDictionary();
+			this.update();
+			return;
+		}
+		const remaining = list.filter((_, i) => i !== index);
+		if (remaining.length === 0) {
+			await reassignTasks(this.app, affected, dictKind, '');
+			list.splice(index, 1);
+			await this.persistDictionary();
+			this.update();
+			return;
+		}
+		this.openDeleteDialog(kind, entry, remaining, affected);
+	}
+
+	/** Сброс словаря к дефолтным записям; задачи не переписываются (§5.2 п. 8). */
+	async resetDictionary(kind: DictionaryKind): Promise<void> {
+		const list = this.dictionary(kind) as DictionaryEntry[];
+		const defaults = kind === 'priorities' ? DEFAULT_PRIORITIES : DEFAULT_ENERGIES;
+		list.length = 0;
+		for (const def of defaults) list.push({ ...def });
+		this.sortDictionary(kind);
 		await this.persistDictionary();
 		this.update();
+		new Notice(t('settings.dictionary.reset-done', { name: dictionaryHeading(kind) }));
+	}
+
+	/**
+	 * «Сбросить всё» (§5.14 п. 4): глубокая копия DEFAULT_SETTINGS с
+	 * сохранением schemaVersion, автоязык, сохранение и обновление дашборда.
+	 */
+	async resetAll(): Promise<void> {
+		const schemaVersion = this.settings.schemaVersion;
+		const defaults = structuredClone(DEFAULT_SETTINGS);
+		Object.assign(this.settings, defaults);
+		this.settings.schemaVersion = schemaVersion;
+		this.sortDictionary('priorities');
+		this.sortDictionary('energies');
+		await this.persistDictionary();
+		this.update();
+		new Notice(t('settings.dictionary.reset-all-done'));
 	}
 
 	private dictionary(kind: DictionaryKind): DictionaryList {
@@ -353,8 +301,232 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 		return this.settings.energies;
 	}
 
+	/** Переупорядочивает словарь по весу (§5.14 п. 2): приоритеты/энергии по правилу energyDirection. */
+	private sortDictionary(kind: DictionaryKind): void {
+		if (kind === 'priorities') {
+			this.settings.priorities = sortDictionaryEntries(
+				[...this.settings.priorities],
+				'preferHigh',
+			);
+			return;
+		}
+		const direction = this.settings.scoring.energyDirection;
+		this.settings.energies = sortDictionaryEntries(
+			[...this.settings.energies],
+			direction,
+		);
+	}
+
 	private async persistDictionary(): Promise<void> {
 		await persistSettings(this.settingsPlugin, this.app);
+	}
+
+	/** Строка «Сбросить» под списком словаря (§5.2 п. 8). */
+	private dictionaryResetAction(kind: DictionaryKind): SettingDefinitionRender {
+		return {
+			name: `${t('settings.dictionary.reset')}: ${dictionaryHeading(kind)}`,
+			desc: t('settings.dictionary.reset-desc'),
+			render: (setting: Setting) => {
+				setting.setClass(`${PREFIX}-settings-reset-row`);
+				setting.controlEl.appendChild(
+					this.resetButton(t('settings.dictionary.reset'), () => {
+						this.openResetConfirm(
+							t('settings.dictionary.reset-confirm-title', {
+								name: dictionaryHeading(kind),
+							}),
+							t('settings.dictionary.reset-confirm-text'),
+							t('settings.dictionary.reset'),
+							() => {
+								void this.resetDictionary(kind);
+							},
+						);
+					}),
+				);
+			},
+		};
+	}
+
+	/** Строка «Сбросить всё» (§5.14 п. 4). */
+	private resetAllAction(): SettingDefinitionRender {
+		return {
+			name: t('settings.dictionary.reset-all'),
+			desc: t('settings.dictionary.reset-all-desc'),
+			render: (setting: Setting) => {
+				setting.setClass(`${PREFIX}-settings-reset-row`);
+				setting.controlEl.appendChild(
+					this.resetButton(t('settings.dictionary.reset-all'), () => {
+						this.openResetConfirm(
+							t('settings.dictionary.reset-all-confirm-title'),
+							t('settings.dictionary.reset-all-confirm-text'),
+							t('settings.dictionary.reset-all'),
+							() => {
+								void this.resetAll();
+							},
+						);
+					}),
+				);
+			},
+		};
+	}
+
+	/** Подтверждение сброса: отмена или сброс (UX T040: без мгновенной потери настроек). */
+	private openResetConfirm(
+		title: string,
+		text: string,
+		confirmText: string,
+		onConfirm: () => void,
+	): void {
+		const modal = createDiv({ cls: `${PREFIX}-dictionary-reset` });
+		modal.appendChild(createEl('h2', { cls: `${PREFIX}-modal-title`, text: title }));
+		modal.appendChild(createEl('p', { cls: `${PREFIX}-modal-text`, text }));
+		const actions = createDiv({ cls: `${PREFIX}-modal-buttons` });
+		const cancel = createEl('button', {
+			cls: `${PREFIX}-modal-cancel`,
+			attr: { type: 'button' },
+			text: t('form.button.cancel'),
+		});
+		const confirm = createEl('button', {
+			cls: `${PREFIX}-modal-submit`,
+			attr: { type: 'button' },
+			text: confirmText,
+		});
+		const handle = openOverlay(modal);
+		cancel.addEventListener('click', () => handle.close());
+		confirm.addEventListener('click', () => {
+			handle.close();
+			onConfirm();
+		});
+		actions.appendChild(cancel);
+		actions.appendChild(confirm);
+		modal.appendChild(actions);
+	}
+
+	/** Единая вторичная кнопка сброса для настроек (§5.14 п. 3). */
+	private resetButton(text: string, onClick: () => void): HTMLElement {
+		const button = createEl('button', {
+			cls: `${PREFIX}-settings-reset-button`,
+			attr: { type: 'button' },
+			text,
+		});
+		button.addEventListener('click', onClick);
+		return button;
+	}
+
+	/** Диалог удаления используемой записи: авто/вручную/отмена (§5.2 п. 7). */
+	private openDeleteDialog(
+		kind: DictionaryKind,
+		entry: DictionaryEntry,
+		remaining: DictionaryEntry[],
+		affected: Task[],
+	): void {
+		const dictKind = dictionaryKindOf(kind);
+		const numeric = numericValueOf(kind, entry);
+		const nearest = nearestEntry(remaining, numeric);
+		const modal = createDiv({ cls: `${PREFIX}-dictionary-delete` });
+		modal.appendChild(
+			createEl('h2', {
+				cls: `${PREFIX}-modal-title`,
+				text: t('settings.dictionary.delete-title', { name: entryLabel(entry) }),
+			}),
+		);
+		modal.appendChild(
+			createEl('p', {
+				cls: `${PREFIX}-modal-text`,
+				text: t('settings.dictionary.delete-usage', { count: String(affected.length) }),
+			}),
+		);
+
+		const handle = openOverlay(modal);
+		const close = (): void => handle.close();
+
+		const finish = async (values: string[]): Promise<void> => {
+			for (let i = 0; i < affected.length; i++) {
+				const task = affected[i];
+				const value = values[i];
+				if (task === undefined || value === undefined) continue;
+				await reassignTasks(this.app, [task], dictKind, value);
+			}
+			const list = this.dictionary(kind) as DictionaryEntry[];
+			const index = list.findIndex((item) => item.id === entry.id);
+			if (index >= 0) list.splice(index, 1);
+			await this.persistDictionary();
+			this.update();
+			close();
+		};
+
+		const actions = createDiv({ cls: `${PREFIX}-modal-buttons` });
+		const cancel = createEl('button', {
+			cls: `${PREFIX}-modal-cancel`,
+			attr: { type: 'button' },
+			text: t('form.button.cancel'),
+		});
+		const auto = createEl('button', {
+			cls: `${PREFIX}-modal-auto`,
+			attr: { type: 'button' },
+			text: t('settings.dictionary.reassign-auto'),
+		});
+		const manual = createEl('button', {
+			cls: `${PREFIX}-modal-manual`,
+			attr: { type: 'button' },
+			text: t('settings.dictionary.reassign-manual'),
+		});
+		cancel.addEventListener('click', close);
+		auto.addEventListener('click', () => {
+			if (nearest === undefined) return;
+			void finish(affected.map(() => nearest.id));
+		});
+		manual.addEventListener('click', () => {
+			actions.remove();
+			const list = createDiv({ cls: `${PREFIX}-dictionary-reassign-list` });
+			const selects: HTMLSelectElement[] = [];
+			for (const task of affected) {
+				const row = createDiv({ cls: `${PREFIX}-dictionary-reassign-row` });
+				row.appendChild(
+					createSpan({
+						cls: `${PREFIX}-dictionary-reassign-task`,
+						text: task.displayTitle,
+					}),
+				);
+				const select = createEl('select', {
+					cls: `${PREFIX}-dictionary-reassign-select`,
+				}) as HTMLSelectElement;
+				for (const item of remaining) {
+					select.appendChild(
+						createEl('option', {
+							attr: { value: item.id },
+							text: entryLabel(item),
+						}) as HTMLOptionElement,
+					);
+				}
+				select.value = nearest?.id ?? remaining[0]?.id ?? '';
+				selects.push(select);
+				row.appendChild(select);
+				list.appendChild(row);
+			}
+			modal.appendChild(list);
+			const confirm = createDiv({ cls: `${PREFIX}-modal-buttons` });
+			const back = createEl('button', {
+				cls: `${PREFIX}-modal-cancel`,
+				attr: { type: 'button' },
+				text: t('form.button.cancel'),
+			});
+			const apply = createEl('button', {
+				cls: `${PREFIX}-modal-submit`,
+				attr: { type: 'button' },
+				text: t('settings.dictionary.reassign-confirm'),
+			});
+			back.addEventListener('click', close);
+			apply.addEventListener('click', () => {
+				void finish(selects.map((select) => select.value));
+			});
+			confirm.appendChild(back);
+			confirm.appendChild(apply);
+			modal.appendChild(confirm);
+		});
+		actions.appendChild(cancel);
+		actions.appendChild(auto);
+		actions.appendChild(manual);
+		modal.appendChild(actions);
 	}
 
 	private numberSetting(
@@ -381,6 +553,8 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 	}
 
 	private dictionaryList(kind: DictionaryKind): SettingDefinitionList {
+		// Порядок автоматический по весу (§5.14 п. 2); пересчёт при каждой сборке.
+		this.sortDictionary(kind);
 		const entries = this.dictionary(kind) as DictionaryEntry[];
 		const items: SettingDefinitionRender[] = entries.map((entry, index) =>
 			this.dictionaryRow(kind, entry, index),
@@ -394,16 +568,17 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 			onDelete: (index) => {
 				void this.deleteEntry(kind, index);
 			},
-			onReorder: (oldIndex, newIndex) => {
-				void this.reorderEntry(kind, oldIndex, newIndex);
-			},
 			addItem: {
 				name: `${t('panel.button.add')} ${dictionaryHeading(kind)}`,
 				action: () => {
-					openDictionaryEntryModal(kind, (entry) => {
-						void this.addEntry(kind, entry).then((added) => {
-							if (!added) new Notice(t('notice.error'));
-						});
+					openDictionaryEntryModal({
+						kind: dictionaryKindOf(kind),
+						existing: entries,
+						onSubmit: (entry) => {
+							void this.addEntry(kind, entry).then((added) => {
+								if (!added) new Notice(t('notice.error'));
+							});
+						},
 					});
 				},
 			},
@@ -416,22 +591,35 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 		index: number,
 	): SettingDefinitionRender {
 		const numeric = numericValueOf(kind, entry);
+		// Дефолтные записи показывают локализованное имя, а не пустое поле (UX T040).
+		const displayName = entry.label ?? dictionaryEntryLabel(dictionaryKindOf(kind), entry);
 		return {
-			name: entry.label ?? entry.id,
-			desc: `${numericLabel(kind)}: ${numeric}`,
+			name: displayName,
 			render: (setting: Setting) => {
+				// Компактная строка из двух полей без левой подписи/сводки (§5.14 п. 1).
+				setting.setClass(`${PREFIX}-dictionary-row`);
 				setting.addText((text) => {
-					text.setValue(entry.label ?? '');
+					text.setValue(displayName);
 					text.setPlaceholder(t('settings.dictionary.label'));
+					text.inputEl.setAttribute('aria-label', t('settings.dictionary.label'));
 					text.onChange((value) => {
 						void this.updateEntry(kind, index, { label: value.trim() });
 					});
 				});
+				const label = createSpan({
+					cls: `${PREFIX}-dictionary-weight-label`,
+					text: numericLabel(kind),
+				});
+				setting.controlEl.appendChild(label);
 				setting.addText((text) => {
 					text.setValue(String(numeric));
 					text.inputEl.type = 'number';
-					text.onChange((value) => {
-						const parsed = Number(value);
+					text.inputEl.step = kind === 'energies' ? '0.05' : 'any';
+					text.inputEl.setAttribute('aria-label', numericLabel(kind));
+					// Вес применяется по commit/blur: onChange на каждый символ
+					// перерисовывал вкладку и терял фокус (T040 tester D1, §5.2 п. 6).
+					text.inputEl.addEventListener('change', () => {
+						const parsed = Number(text.inputEl.value);
 						if (Number.isFinite(parsed)) {
 							void this.updateEntry(kind, index, { value: parsed });
 						}

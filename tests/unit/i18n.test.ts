@@ -54,17 +54,22 @@ describe('i18n — t() substitution (§7.11)', () => {
 	});
 });
 
-describe('i18n — resolveLocale (§7.11)', () => {
-	it('an explicit en/ru setting overrides the detected language', () => {
-		expect(resolveLocale(() => 'ru-RU', 'en')).toBe('en');
-		expect(resolveLocale(() => 'en-US', 'ru')).toBe('ru');
+describe('i18n — resolveLocale (§7.11, §5.14 п. 5)', () => {
+	it('язык берётся из Obsidian: ru* → ru, остальное → en', () => {
+		expect(resolveLocale(() => 'ru-RU')).toBe('ru');
+		expect(resolveLocale(() => 'ru')).toBe('ru');
+		expect(resolveLocale(() => 'en-US')).toBe('en');
+		expect(resolveLocale(() => 'fr-FR')).toBe('en');
 	});
 
-	it('auto: ru* → ru, anything else → en', () => {
-		expect(resolveLocale(() => 'ru-RU', 'auto')).toBe('ru');
-		expect(resolveLocale(() => 'ru', 'auto')).toBe('ru');
-		expect(resolveLocale(() => 'en-US', 'auto')).toBe('en');
-		expect(resolveLocale(() => 'fr-FR', 'auto')).toBe('en');
+	it('подписи веса словаря с заглавной буквы', () => {
+		setLocale('en');
+		expect(t('settings.dictionary.weight')).toBe('Weight');
+		expect(t('settings.dictionary.value')).toBe('Value');
+		setLocale('ru');
+		expect(t('settings.dictionary.weight')).toBe('Вес');
+		expect(t('settings.dictionary.value')).toBe('Значение');
+		setLocale('en');
 	});
 });
 

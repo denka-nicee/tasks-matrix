@@ -42,6 +42,56 @@ export interface OverlayOptions {
 	closeOnBackdrop?: boolean;
 }
 
+/**
+ * Учитывает видимую область окна (клавиатура на телефоне, §5.9 п. 2):
+ * оверлей занимает `visualViewport`, панель ограничивается по высоте,
+ * активное поле прокручивается в видимую область. Возвращает отписку.
+ */
+export function bindVisualViewport(
+	overlay: HTMLElement,
+	dialog: HTMLElement,
+	doc: Document,
+): () => void {
+	const win = doc.defaultView ?? window;
+	const viewport = (win as unknown as { visualViewport?: VisualViewport | null }).visualViewport;
+	const update = (): void => {
+		if (!viewport) return;
+		overlay.style.top = `${Math.round(viewport.offsetTop)}px`;
+		overlay.style.height = `${Math.round(viewport.height)}px`;
+		const maxHeight = Math.max(
+			160,
+			Math.min(viewport.height - 32, (win.innerHeight || viewport.height) * 0.85),
+		);
+		dialog.style.maxHeight = `${Math.round(maxHeight)}px`;
+	};
+	const scrollActive = (): void => {
+		const active = doc.activeElement;
+		if (
+			active instanceof HTMLElement &&
+			dialog.contains(active) &&
+			typeof active.scrollIntoView === 'function'
+		) {
+			active.scrollIntoView({ block: 'nearest' });
+		}
+	};
+	const onViewport = (): void => {
+		update();
+		scrollActive();
+	};
+	const onFocus = (): void => {
+		win.setTimeout(scrollActive, 0);
+	};
+	update();
+	viewport?.addEventListener('resize', onViewport);
+	viewport?.addEventListener('scroll', onViewport);
+	dialog.addEventListener('focusin', onFocus);
+	return () => {
+		viewport?.removeEventListener('resize', onViewport);
+		viewport?.removeEventListener('scroll', onViewport);
+		dialog.removeEventListener('focusin', onFocus);
+	};
+}
+
 function focusableElements(container: HTMLElement): HTMLElement[] {
 	return Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
 		(el) => el.tabIndex >= 0,
@@ -164,9 +214,11 @@ export function openOverlay(content: HTMLElement, options: OverlayOptions = {}):
 	function close(): void {
 		if (closed) return;
 		closed = true;
+		unbindViewport();
 		detach();
 		overlay.remove();
 	}
+	const unbindViewport = bindVisualViewport(overlay, panel, doc);
 	detach = bindDialog(doc, panel, close);
 
 	if (options.closeOnBackdrop === true) {

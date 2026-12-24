@@ -101,120 +101,132 @@ describe('matchesQuery (§5.1)', () => {
 describe('matchesFilter — приоритет/энергия/домен (§5.2.2)', () => {
 	it('сравнение по id', () => {
 		const task = makeTask({ priority: 'p1', energy: 'e2', domain: 'work' });
-		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: 'p1' })).toBe(true);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: 'p2' })).toBe(false);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: 'e2' })).toBe(true);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: 'e1' })).toBe(false);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: 'work' })).toBe(true);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: 'home' })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p2'] })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: ['e2'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: ['e1'] })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: ['work'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: ['home'] })).toBe(false);
 	});
 
 	it('у задачи без приоритета/энергии фильтр не совпадает', () => {
 		const task = makeTask({ priority: undefined, energy: undefined });
-		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: 'p1' })).toBe(false);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: 'e1' })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1'] })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: ['e1'] })).toBe(false);
 	});
 
-	it('null — фильтр не активен', () => {
+	it('OR внутри поля: задача проходит по любому выбранному значению', () => {
+		const task = makeTask({ priority: 'p2', energy: 'e1', domain: 'home' });
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1', 'p2'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1', 'p3'] })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: ['e1', 'e2'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: ['work', 'home'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: ['work'] })).toBe(false);
+	});
+
+	it('AND между полями: должны совпасть все выбранные поля', () => {
+		const task = makeTask({ priority: 'p1', energy: 'e2', domain: 'work' });
+		expect(
+			matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1'], energy: ['e1', 'e2'] }),
+		).toBe(true);
+		expect(
+			matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1'], energy: ['e1'] }),
+		).toBe(false);
+	});
+
+	it('пустой массив — фильтр не активен', () => {
 		const task = makeTask({ priority: 'p1' });
 		expect(matchesFilter(task, EMPTY_FILTER)).toBe(true);
 	});
 });
 
-describe('matchesFilter — срок (§5.2.3)', () => {
-	const overdue = { ...EMPTY_FILTER, due: 'overdue' as const };
-	const today = { ...EMPTY_FILTER, due: 'today' as const };
-	const week = { ...EMPTY_FILTER, due: 'week' as const };
-	const none = { ...EMPTY_FILTER, due: 'none' as const };
+describe('matchesFilter — срок: диапазон дат (§5.8 п. 4)', () => {
+	const range = { ...EMPTY_FILTER, dueFrom: '2026-12-15', dueTo: '2026-12-20' };
 
-	it('overdue — дата раньше сегодня', () => {
-		expect(matchesFilter(makeTask({ due: '2026-12-14' }), overdue, DUE_NOW)).toBe(true);
-		expect(matchesFilter(makeTask({ due: '2026-12-15' }), overdue, DUE_NOW)).toBe(false);
+	it('от и до включительно', () => {
+		expect(matchesFilter(makeTask({ due: '2026-12-15' }), range, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '2026-12-18' }), range, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '2026-12-20' }), range, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '2026-12-14' }), range, DUE_NOW)).toBe(false);
+		expect(matchesFilter(makeTask({ due: '2026-12-21' }), range, DUE_NOW)).toBe(false);
 	});
 
-	it('today — дата равна сегодня', () => {
-		expect(matchesFilter(makeTask({ due: '2026-12-15' }), today, DUE_NOW)).toBe(true);
-		expect(matchesFilter(makeTask({ due: '2026-12-14' }), today, DUE_NOW)).toBe(false);
-		expect(matchesFilter(makeTask({ due: '2026-12-16' }), today, DUE_NOW)).toBe(false);
+	it('только нижняя граница / только верхняя', () => {
+		const fromOnly = { ...EMPTY_FILTER, dueFrom: '2026-12-15' };
+		expect(matchesFilter(makeTask({ due: '2026-12-15' }), fromOnly, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '2027-01-10' }), fromOnly, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '2026-12-14' }), fromOnly, DUE_NOW)).toBe(false);
+
+		const toOnly = { ...EMPTY_FILTER, dueTo: '2026-12-31' };
+		expect(matchesFilter(makeTask({ due: '2026-01-01' }), toOnly, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '2027-01-01' }), toOnly, DUE_NOW)).toBe(false);
 	});
 
-	it('week — от сегодня до +7 включительно', () => {
-		expect(matchesFilter(makeTask({ due: '2026-12-15' }), week, DUE_NOW)).toBe(true);
-		expect(matchesFilter(makeTask({ due: '2026-12-22' }), week, DUE_NOW)).toBe(true);
-		expect(matchesFilter(makeTask({ due: '2026-12-23' }), week, DUE_NOW)).toBe(false);
-		expect(matchesFilter(makeTask({ due: '2026-12-14' }), week, DUE_NOW)).toBe(false);
+	it('задача без даты или с не-ISO датой не проходит активный диапазон', () => {
+		expect(matchesFilter(makeTask({ due: undefined }), range, DUE_NOW)).toBe(false);
+		expect(matchesFilter(makeTask({ due: 'не-дата' }), range, DUE_NOW)).toBe(false);
 	});
 
-	it('none — дата не указана', () => {
-		expect(matchesFilter(makeTask({ due: undefined }), none, DUE_NOW)).toBe(true);
-		expect(matchesFilter(makeTask({ due: '2026-12-15' }), none, DUE_NOW)).toBe(false);
+	it('понимает срок в формате DD.MM.YYYY', () => {
+		expect(matchesFilter(makeTask({ due: '20.12.2026' }), range, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '15.12.2026' }), range, DUE_NOW)).toBe(true);
+		expect(matchesFilter(makeTask({ due: '14.12.2026' }), range, DUE_NOW)).toBe(false);
+		expect(matchesFilter(makeTask({ due: '21.12.2026' }), range, DUE_NOW)).toBe(false);
 	});
 
-	it('неразбираемое значение срока → none, не исчезает молча', () => {
-		const broken = makeTask({ due: 'не-дата' });
-		expect(matchesFilter(broken, none, DUE_NOW)).toBe(true);
-		// остальные бакеты не отсекают неразбираемую дату по ошибке
-		expect(matchesFilter(broken, overdue, DUE_NOW)).toBe(false);
-		expect(matchesFilter(broken, today, DUE_NOW)).toBe(false);
-		expect(matchesFilter(broken, week, DUE_NOW)).toBe(false);
+	it('пустые границы — фильтр не активен', () => {
+		expect(matchesFilter(makeTask({ due: undefined }), EMPTY_FILTER, DUE_NOW)).toBe(true);
 	});
 });
 
-describe('matchesFilter — трудозатраты (§5.2.4)', () => {
-	const short = { ...EMPTY_FILTER, effort: 'short' as const };
-	const hour = { ...EMPTY_FILTER, effort: 'hour' as const };
-	const halfDay = { ...EMPTY_FILTER, effort: 'half-day' as const };
-	const long = { ...EMPTY_FILTER, effort: 'long' as const };
-	const none = { ...EMPTY_FILTER, effort: 'none' as const };
+describe('matchesFilter — трудозатраты: диапазон «от/до» (§5.8 п. 5)', () => {
+	const range = { ...EMPTY_FILTER, effortMin: '30m', effortMax: '1h' };
 
-	it('short ≤ 15 минут', () => {
-		expect(matchesFilter(makeTask({ effort: '15m' }), short)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '5m' }), short)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '16m' }), short)).toBe(false);
+	it('свободный формат границ и включительность', () => {
+		expect(matchesFilter(makeTask({ effort: '30m' }), range)).toBe(true);
+		expect(matchesFilter(makeTask({ effort: '45m' }), range)).toBe(true);
+		expect(matchesFilter(makeTask({ effort: '1h' }), range)).toBe(true);
+		expect(matchesFilter(makeTask({ effort: '29m' }), range)).toBe(false);
+		expect(matchesFilter(makeTask({ effort: '1h 1m' }), range)).toBe(false);
 	});
 
-	it('hour ≤ 60 минут', () => {
-		expect(matchesFilter(makeTask({ effort: '60m' }), hour)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '1h' }), hour)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '61m' }), hour)).toBe(false);
+	it('одна граница; часы и число минут', () => {
+		const min = { ...EMPTY_FILTER, effortMin: '1h' };
+		expect(matchesFilter(makeTask({ effort: '90' }), min)).toBe(true);
+		expect(matchesFilter(makeTask({ effort: '30m' }), min)).toBe(false);
+
+		const max = { ...EMPTY_FILTER, effortMax: '15' };
+		expect(matchesFilter(makeTask({ effort: '15m' }), max)).toBe(true);
+		expect(matchesFilter(makeTask({ effort: '16m' }), max)).toBe(false);
 	});
 
-	it('half-day ≤ 240 минут', () => {
-		expect(matchesFilter(makeTask({ effort: '240m' }), halfDay)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '4h' }), halfDay)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '241m' }), halfDay)).toBe(false);
+	it('задача без распознанных трудозатрат не проходит активный диапазон', () => {
+		const min = { ...EMPTY_FILTER, effortMin: '10m' };
+		expect(matchesFilter(makeTask({ effort: undefined }), min)).toBe(false);
+		expect(matchesFilter(makeTask({ effort: '' }), min)).toBe(false);
+		expect(matchesFilter(makeTask({ effort: 'скоро' }), min)).toBe(false);
 	});
 
-	it('long > 240 минут', () => {
-		expect(matchesFilter(makeTask({ effort: '241m' }), long)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '5h' }), long)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '240m' }), long)).toBe(false);
-	});
-
-	it('none — трудозатраты не указаны', () => {
-		expect(matchesFilter(makeTask({ effort: undefined }), none)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '' }), none)).toBe(true);
-		expect(matchesFilter(makeTask({ effort: '15m' }), none)).toBe(false);
-	});
-
-	it('неразбираемое значение трудозатрат → none', () => {
-		const broken = makeTask({ effort: 'скоро' });
-		expect(matchesFilter(broken, none)).toBe(true);
-		expect(matchesFilter(broken, short)).toBe(false);
-		expect(matchesFilter(broken, hour)).toBe(false);
-		expect(matchesFilter(broken, halfDay)).toBe(false);
-		expect(matchesFilter(broken, long)).toBe(false);
+	it('нечисловая граница игнорируется (не применяется и не считается активной)', () => {
+		const bogus = { ...EMPTY_FILTER, effortMin: 'abc' };
+		expect(matchesFilter(makeTask({ effort: undefined }), bogus)).toBe(true);
+		expect(matchesFilter(makeTask({ effort: '15m' }), bogus)).toBe(true);
+		expect(countActiveFilters(bogus)).toBe(0);
+		expect(hasActiveFilters(bogus)).toBe(false);
 	});
 });
 
 describe('фильтры и поиск комбинируются по «И» (§5.2.5)', () => {
 	const filter: FilterState = {
+		...EMPTY_FILTER,
 		query: 'отчёт',
-		priority: 'p1',
-		domain: 'work',
-		due: 'week',
-		energy: 'e2',
-		effort: 'hour',
+		priority: ['p1'],
+		domain: ['work'],
+		dueFrom: '2026-12-15',
+		dueTo: '2026-12-31',
+		energy: ['e2'],
+		effortMin: '15m',
+		effortMax: '1h',
 	};
 
 	it('все условия совпадают', () => {
@@ -254,29 +266,42 @@ describe('hasActiveFilters / countActiveFilters (§4)', () => {
 		const filter: FilterState = {
 			...EMPTY_FILTER,
 			query: 'отчёт',
-			priority: 'p1',
-			due: 'week',
-			effort: 'hour',
+			priority: ['p1'],
+			dueFrom: '2026-12-15',
+			effortMin: '15m',
 		};
 		expect(hasActiveFilters(filter)).toBe(true);
 		expect(countActiveFilters(filter)).toBe(4);
+	});
+
+	it('несколько значений в одном мультивыборе — одно условие (§5.15 п. 4)', () => {
+		const filter: FilterState = {
+			...EMPTY_FILTER,
+			priority: ['high', 'low'],
+			domain: ['work', 'home'],
+			energy: ['e1', 'e2', 'e3'],
+		};
+		expect(countActiveFilters(filter)).toBe(3);
 	});
 
 	it('whitespace-запрос не считается условием', () => {
 		expect(countActiveFilters({ ...EMPTY_FILTER, query: '   ' })).toBe(0);
 	});
 
-	it('нулевые значения (`null`) не считаются условием', () => {
+	it('пустые значения не считаются условием', () => {
 		expect(
 			countActiveFilters({
 				...EMPTY_FILTER,
-				priority: null,
-				domain: null,
-				due: null,
-				energy: null,
-				effort: null,
+				priority: [],
+				domain: [],
+				dueFrom: null,
+				dueTo: null,
+				energy: [],
+				effortMin: '',
+				effortMax: '',
 			}),
 		).toBe(0);
+		expect(countActiveFilters({ ...EMPTY_FILTER, effortMin: '  ', effortMax: ' ' })).toBe(0);
 	});
 });
 

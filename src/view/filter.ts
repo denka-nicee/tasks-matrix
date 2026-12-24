@@ -1,31 +1,40 @@
 /**
- * Чистая логика поиска и фильтров дашборда (§4, §5.1, §5.2).
+ * Чистая логика поиска и фильтров дашборда (§4, §5.1, §5.2, §5.8).
  * Без `obsidian` и без DOM; зависит только от типа задачи и парсеров дат/трудозатрат.
  */
 
 import type { Task } from '../model/types.js';
-import { daysUntil } from '../core/dates.js';
+import { parseDate } from '../core/dates.js';
 import { parseEffortMinutes } from '../core/effort.js';
 
-export type DueBucket = 'overdue' | 'today' | 'week' | 'none';
-export type EffortBucket = 'short' | 'hour' | 'half-day' | 'long' | 'none';
+/** Диапазон дат в ISO `YYYY-MM-DD` (границы включительно); `null` — границы нет. */
+export interface DueRange {
+	from: string | null;
+	to: string | null;
+}
 
 export interface FilterState {
 	query: string;
-	priority: string | null;
-	domain: string | null;
-	due: DueBucket | null;
-	energy: string | null;
-	effort: EffortBucket | null;
+	priority: string[];
+	domain: string[];
+	dueFrom: string | null;
+	dueTo: string | null;
+	energy: string[];
+	/** Нижняя граница трудозатрат в свободном формате (`30m`, `1h`, `90`). */
+	effortMin: string;
+	/** Верхняя граница трудозатрат в свободном формате. */
+	effortMax: string;
 }
 
 export const EMPTY_FILTER: FilterState = {
 	query: '',
-	priority: null,
-	domain: null,
-	due: null,
-	energy: null,
-	effort: null,
+	priority: [],
+	domain: [],
+	dueFrom: null,
+	dueTo: null,
+	energy: [],
+	effortMin: '',
+	effortMax: '',
 };
 
 /** lowercase, `ё`→`е`, схлопывание пробелов (§5.1). */
@@ -42,19 +51,38 @@ function isQueryActive(query: string): boolean {
 	return normalize(query) !== '';
 }
 
+/** Задан ли диапазон дат хотя бы одной границей. */
+function hasDueRange(filter: FilterState): boolean {
+	return filter.dueFrom !== null || filter.dueTo !== null;
+}
+
+/** Заданы ли границы трудозатрат хотя бы одной разбираемой границей. */
+function hasEffortRange(filter: FilterState): boolean {
+	return (
+		parseEffortMinutes(filter.effortMin) !== undefined ||
+		parseEffortMinutes(filter.effortMax) !== undefined
+	);
+}
+
 export function hasActiveFilters(filter: FilterState): boolean {
 	return countActiveFilters(filter) > 0;
 }
 
-/** Считает заданные условия: поиск + каждый непустой фильтр (§4). */
+/** OR внутри поля: пустой массив — условие не задано (§5.15 п. 4). */
+function matchesMulti(value: string | undefined, selected: readonly string[]): boolean {
+	if (selected.length === 0) return true;
+	return value !== undefined && selected.includes(value);
+}
+
+/** Считает заданные условия: поиск + каждый непустой фильтр (§4, §5.8, §5.15). */
 export function countActiveFilters(filter: FilterState): number {
 	let count = 0;
 	if (isQueryActive(filter.query)) count += 1;
-	if (filter.priority !== null) count += 1;
-	if (filter.domain !== null) count += 1;
-	if (filter.due !== null) count += 1;
-	if (filter.energy !== null) count += 1;
-	if (filter.effort !== null) count += 1;
+	if (filter.priority.length > 0) count += 1;
+	if (filter.domain.length > 0) count += 1;
+	if (hasDueRange(filter)) count += 1;
+	if (filter.energy.length > 0) count += 1;
+	if (hasEffortRange(filter)) count += 1;
 	return count;
 }
 
@@ -66,51 +94,49 @@ export function matchesQuery(task: Task, query: string): boolean {
 	return words.every((word) => text.includes(word));
 }
 
-/** Срок по `task.due` относительно текущего дня (§5.2.3). */
-function matchesDue(
-	due: string | undefined,
-	bucket: DueBucket,
-	now?: Date,
-): boolean {
-	const days = daysUntil(due, now ?? new Date());
-	if (Number.isNaN(days)) return bucket === 'none';
-	switch (bucket) {
-		case 'none':
-			return false;
-		case 'overdue':
-			return days < 0;
-		case 'today':
-			return days === 0;
-		case 'week':
-			return days >= 0 && days <= 7;
+/** Срок в диапазоне дат включительно (§5.8 п. 4): понимает `YYYY-MM-DD` и `DD.MM.YYYY`. */
+function matchesDueRange(due: string | undefined, from: string | null, to: string | null): boolean {
+	if (from === null && to === null) return true;
+	if (due === undefined) return false;
+	const dueDate = parseDate(due);
+	if (dueDate === undefined) return false;
+	if (from !== null) {
+		const fromDate = parseDate(from);
+		if (fromDate !== undefined && dueDate.getTime() < fromDate.getTime()) return false;
 	}
+	if (to !== null) {
+		const toDate = parseDate(to);
+		if (toDate !== undefined && dueDate.getTime() > toDate.getTime()) return false;
+	}
+	return true;
 }
 
-/** Трудозатраты по минутам из `parseEffortMinutes` (§5.2.4). */
-function matchesEffort(effort: string | undefined, bucket: EffortBucket): boolean {
+/**
+ * Трудозатраты в диапазоне «от/до» включительно (§5.8 п. 5).
+ * Нечисловая граница игнорируется; задача без распознанных минут не проходит.
+ */
+function matchesEffortRange(effort: string | undefined, minRaw: string, maxRaw: string): boolean {
+	const min = parseEffortMinutes(minRaw);
+	const max = parseEffortMinutes(maxRaw);
+	if (min === undefined && max === undefined) return true;
 	const minutes = parseEffortMinutes(effort);
-	if (minutes === undefined) return bucket === 'none';
-	switch (bucket) {
-		case 'none':
-			return false;
-		case 'short':
-			return minutes <= 15;
-		case 'hour':
-			return minutes <= 60;
-		case 'half-day':
-			return minutes <= 240;
-		case 'long':
-			return minutes > 240;
-	}
+	if (minutes === undefined) return false;
+	if (min !== undefined && minutes < min) return false;
+	if (max !== undefined && minutes > max) return false;
+	return true;
 }
 
-/** Все заданные фильтры по «И» (§5.2.5). Поиск сюда не входит. */
-export function matchesFilter(task: Task, filter: FilterState, now?: Date): boolean {
-	if (filter.priority !== null && task.priority !== filter.priority) return false;
-	if (filter.domain !== null && task.domain !== filter.domain) return false;
-	if (filter.energy !== null && task.energy !== filter.energy) return false;
-	if (filter.due !== null && !matchesDue(task.due, filter.due, now)) return false;
-	if (filter.effort !== null && !matchesEffort(task.effort, filter.effort)) return false;
+/** Все заданные фильтры по «И»; внутри поля — «ИЛИ» (§5.2.5, §5.15 п. 4). Поиск сюда не входит. */
+export function matchesFilter(task: Task, filter: FilterState, _now?: Date): boolean {
+	if (!matchesMulti(task.priority, filter.priority)) return false;
+	if (!matchesMulti(task.domain, filter.domain)) return false;
+	if (!matchesMulti(task.energy, filter.energy)) return false;
+	if (hasDueRange(filter) && !matchesDueRange(task.due, filter.dueFrom, filter.dueTo)) {
+		return false;
+	}
+	if (hasEffortRange(filter) && !matchesEffortRange(task.effort, filter.effortMin, filter.effortMax)) {
+		return false;
+	}
 	return true;
 }
 

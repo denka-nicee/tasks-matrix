@@ -48,6 +48,24 @@ export class Component {
 	}
 }
 
+/**
+ * Минимальный MarkdownRenderer: рендерит markdown текстом в `<p>`,
+ * чтобы тесты видели содержимое без реального движка Obsidian.
+ */
+export class MarkdownRenderer {
+	static async render(
+		_app: App,
+		markdown: string,
+		el: HTMLElement,
+		_sourcePath: string,
+		_component: Component,
+	): Promise<void> {
+		const p = el.ownerDocument.createElement('p');
+		p.textContent = markdown;
+		el.appendChild(p);
+	}
+}
+
 export interface Command {
 	id: string;
 	name: string;
@@ -197,6 +215,28 @@ export class Plugin extends Component {
 	registerHoverLinkSource(_id: string, _info: HoverLinkSource): void {
 		// no-op
 	}
+
+	registerEditorExtension(_extension: unknown): void {
+		// no-op
+	}
+
+	registerMarkdownPostProcessor(_postProcessor: unknown, _sortOrder?: number): unknown {
+		return {};
+	}
+}
+
+/** Заглушка StateField CodeMirror для редакторских расширений. */
+export const editorInfoField: unknown = null;
+
+/** Mock of `obsidian.getLanguage()`, controllable by tests (§5.14 п. 5). */
+let mockLanguage = 'en';
+
+export function setMockLanguage(language: string): void {
+	mockLanguage = language;
+}
+
+export function getLanguage(): string {
+	return mockLanguage;
 }
 
 export class MetadataCache extends Component {

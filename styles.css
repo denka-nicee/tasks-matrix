@@ -14,6 +14,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	outline: none;
 	container-type: inline-size;
 	container-name: task-matrix-view;
+	/* Резерв под скроллбар: его появление не сжимает ширину и не сдвигает панель (T039). */
+	scrollbar-gutter: stable;
 }
 
 /* Единый видимый фокус для интерактивных элементов вида (WCAG 2.4.7).
@@ -47,30 +49,30 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px 10px;
+	margin-top: 12px;
 	padding: 8px 12px;
 	border-bottom: 1px solid var(--background-modifier-border);
 	background: var(--background-secondary);
 	box-sizing: border-box;
 }
 
-/* Кнопка-иконка фильтра: видна только на узком экране (см. @container < 900px). */
-.task-matrix-panel-toggle {
-	display: none;
-}
-
 /* Сегментированный переключатель: активный сегмент залит. */
 .task-matrix-segmented {
 	display: inline-flex;
-	gap: 2px;
+	gap: 4px;
 	padding: 2px;
 	border-radius: 8px;
 	background: var(--background-modifier-hover);
 }
 
 .task-matrix-segment {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	min-height: 28px;
 	padding: 0 10px;
 	font-size: var(--font-ui-smaller);
+	line-height: 1.2;
 	color: var(--text-muted);
 	background: transparent;
 	border: none;
@@ -98,9 +100,13 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 }
 
 .task-matrix-tab {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	min-height: 28px;
 	padding: 0 10px;
 	font-size: var(--font-ui-smaller);
+	line-height: 1.2;
 	color: var(--text-muted);
 	background: transparent;
 	border: none;
@@ -124,12 +130,14 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 .task-matrix-button-add {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 6px;
 	margin-left: 4px;
 	min-height: 30px;
 	padding: 0 12px;
 	font-size: var(--font-ui-smaller);
 	font-weight: 600;
+	line-height: 1.2;
 	color: var(--text-on-accent);
 	background: var(--interactive-accent);
 	border: 1px solid var(--interactive-accent);
@@ -150,10 +158,19 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	line-height: 1;
 }
 
+.task-matrix-button-add-short {
+	display: none;
+	line-height: 1;
+}
+
 .task-matrix-button-reset-order {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	min-height: 28px;
 	padding: 0 10px;
 	font-size: var(--font-ui-smaller);
+	line-height: 1.2;
 	color: var(--text-muted);
 	background: transparent;
 	border: 1px solid var(--background-modifier-border);
@@ -171,7 +188,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	display: flex;
 	align-items: center;
 	gap: 6px;
-	flex: 1 1 220px;
+	/* Ширины хватает на поиск, «Фильтр» и сброс без наезда на соседние кнопки (T041). */
+	flex: 1 1 320px;
 	min-width: 0;
 	box-sizing: border-box;
 }
@@ -192,7 +210,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	font-size: var(--font-ui-small);
 	color: var(--text-normal);
 	background: var(--background-modifier-form-field);
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--background-modifier-border-hover);
 	border-radius: 6px;
 }
 
@@ -200,14 +218,16 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 .task-matrix-filter-reset {
 	display: inline-flex;
 	align-items: center;
+	justify-content: center;
 	gap: 6px;
 	flex: 0 0 auto;
 	min-height: 32px;
 	padding: 0 10px;
 	font-size: var(--font-ui-smaller);
+	line-height: 1.2;
 	color: var(--text-normal);
 	background: transparent;
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--background-modifier-border-hover);
 	border-radius: 8px;
 	cursor: pointer;
 	white-space: nowrap;
@@ -216,6 +236,18 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 .task-matrix-filter-toggle:hover,
 .task-matrix-filter-reset:hover {
 	background: var(--background-modifier-hover);
+}
+
+.task-matrix-filters .task-matrix-filter-reset {
+	align-self: center;
+	flex: 0 0 auto;
+}
+
+.task-matrix-filter-reset:disabled,
+.task-matrix-filter-reset:disabled:hover {
+	opacity: 0.5;
+	background: transparent;
+	cursor: default;
 }
 
 .task-matrix-filter-count {
@@ -233,6 +265,29 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	background: var(--interactive-accent);
 }
 
+/* Раскрытое состояние «Фильтр» видно снаружи: подсветка + повёрнутый шеврон (§5.8 п. 2). */
+.task-matrix-filter-toggle[aria-expanded='true'] {
+	background: var(--background-modifier-hover);
+	border-color: var(--interactive-accent);
+}
+
+.task-matrix-filter-chevron {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	color: var(--text-muted);
+	transition: transform 120ms ease;
+}
+
+.task-matrix-filter-chevron svg {
+	width: 14px;
+	height: 14px;
+}
+
+.task-matrix-filter-toggle[aria-expanded='true'] .task-matrix-filter-chevron {
+	transform: rotate(180deg);
+}
+
 .task-matrix-filters {
 	display: flex;
 	flex-wrap: wrap;
@@ -247,25 +302,170 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	display: none;
 }
 
+/* Поля фильтров: подпись рядом со своим контролом; поля диапазонов шире,
+   чтобы даты не обрезались. На узком — фиксированная колонка подписи (§5.8 п. 3). */
 .task-matrix-filter-field {
-	display: flex;
+	display: grid;
+	grid-template-columns: max-content minmax(0, 1fr);
 	align-items: center;
-	gap: 6px;
-	flex: 1 1 140px;
+	column-gap: 8px;
+	flex: 1 1 160px;
 	min-width: 0;
 }
 
-.task-matrix-filter-select {
-	flex: 1 1 auto;
+.task-matrix-filter-field--range {
+	flex: 1.7 1 290px;
+	align-items: end;
+}
+
+.task-matrix-filter-field--range > .task-matrix-filter-field-label {
+	padding-bottom: 9px;
+}
+
+/* Мультиселект фильтра: триггер + раскрываемый список чекбоксов (§5.15 п. 3). */
+.task-matrix-filter-multi {
+	position: relative;
+	min-width: 0;
+}
+
+.task-matrix-filter-multi-trigger {
+	display: flex;
+	align-items: center;
+	gap: 6px;
 	width: 100%;
 	min-width: 0;
+	min-height: 32px;
+	padding: 4px 8px;
+	box-sizing: border-box;
+	font-size: var(--font-ui-small);
+	text-align: left;
+	color: var(--text-normal);
+	background: var(--background-modifier-form-field);
+	border: 1px solid var(--background-modifier-border-hover);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.task-matrix-filter-multi-trigger:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 1px;
+}
+
+.task-matrix-filter-multi-value {
+	flex: 1 1 auto;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.task-matrix-filter-multi-count {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	min-width: 18px;
+	height: 18px;
+	padding: 0 5px;
+	border-radius: 9px;
+	font-size: var(--font-ui-smaller);
+	font-weight: 600;
+	line-height: 1;
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+}
+
+.task-matrix-filter-multi-chevron {
+	display: inline-flex;
+	flex: 0 0 auto;
+	color: var(--text-muted);
+}
+
+.task-matrix-filter-multi-trigger[aria-expanded='true'] .task-matrix-filter-multi-chevron {
+	transform: rotate(180deg);
+}
+
+.task-matrix-filter-multi-list {
+	position: absolute;
+	top: 100%;
+	left: 0;
+	right: 0;
+	z-index: 20;
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	max-height: 220px;
+	overflow: auto;
+	margin-top: 4px;
+	padding: 4px;
+	box-sizing: border-box;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	border-radius: 6px;
+	box-shadow: 0 6px 18px var(--background-modifier-box-shadow);
+}
+
+.task-matrix-filter-multi-list[hidden] {
+	display: none;
+}
+
+.task-matrix-filter-option {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	min-height: 28px;
+	padding: 2px 6px;
+	border-radius: 4px;
+	font-size: var(--font-ui-small);
+	color: var(--text-normal);
+	cursor: pointer;
+}
+
+.task-matrix-filter-option:hover {
+	background: var(--background-modifier-hover);
+}
+
+.task-matrix-filter-option-label {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.task-matrix-filter-select,
+.task-matrix-filter-input {
+	min-width: 0;
+	width: 100%;
 	min-height: 32px;
 	box-sizing: border-box;
 	font-size: var(--font-ui-small);
 	color: var(--text-normal);
 	background: var(--background-modifier-form-field);
-	border: 1px solid var(--background-modifier-border);
+	border: 1px solid var(--background-modifier-border-hover);
 	border-radius: 6px;
+}
+
+.task-matrix-filter-input {
+	padding: 0 8px;
+}
+
+/* Видимые подписи «от»/«до» у диапазонов (§5.15 п. 1). */
+.task-matrix-filter-range-part {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	min-width: 0;
+}
+
+.task-matrix-filter-range-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	line-height: 1.1;
+}
+
+.task-matrix-filter-range {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	gap: 4px;
+	min-width: 0;
 }
 
 .task-matrix-filter-hint {
@@ -283,7 +483,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	flex-direction: column;
 	gap: 16px;
 	padding: 12px;
-	overflow: auto;
+	/* Скроллится view-content; overflow здесь ломает sticky-заголовки (§5.11). */
+	overflow: visible;
 	box-sizing: border-box;
 	min-width: 0;
 }
@@ -312,10 +513,17 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 }
 
 .task-matrix-quadrant-title {
+	position: sticky;
+	top: 0;
+	z-index: 2;
 	margin: 0;
+	padding: 4px 0;
+	line-height: 22px;
 	font-size: var(--font-ui-medium);
 	font-weight: 600;
 	color: var(--text-normal);
+	background: var(--background-secondary);
+	border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .task-matrix-quadrant-hint {
@@ -367,10 +575,24 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 }
 
 .task-matrix-domain-title {
+	position: sticky;
+	top: 0;
+	z-index: 1;
 	margin: 0;
+	padding: 2px 0;
+	line-height: 20px;
 	font-size: var(--font-medium);
 	font-weight: 600;
 	color: var(--text-faint);
+	background: var(--background-primary);
+	border-bottom: 1px solid var(--background-modifier-border);
+	box-sizing: border-box;
+}
+
+/* В матрице заголовок домена липнет под заголовком квадранта (§5.11). */
+.task-matrix-quadrant .task-matrix-domain-title {
+	top: 31px;
+	background: var(--background-secondary);
 }
 
 .task-matrix-domain-cards {
@@ -455,7 +677,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 
 .task-matrix-chip {
 	display: inline-flex;
-	align-items: baseline;
+	align-items: center;
 	gap: 4px;
 	height: auto;
 	min-height: 0;
@@ -564,12 +786,27 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	opacity: 0.5;
 }
 
-.task-matrix-card--drop-before {
-	border-top: 2px solid var(--interactive-accent);
+/* Позиция для линии-зазора DnD (§5.17 п. 1). */
+.task-matrix-list,
+.task-matrix-quadrant-cards,
+.task-matrix-domain-cards {
+	position: relative;
 }
 
-.task-matrix-card--drop-after {
-	border-bottom: 2px solid var(--interactive-accent);
+.task-matrix-drop-indicator {
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: 2px;
+	border-radius: 1px;
+	background: var(--interactive-accent);
+	pointer-events: none;
+	opacity: 0;
+	z-index: 3;
+}
+
+.task-matrix-drop-indicator--active {
+	opacity: 1;
 }
 
 .task-matrix-menu-status {
@@ -619,9 +856,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 }
 
 .task-matrix-drop-zone--active {
-	height: 3px;
-	margin: 4px 0;
-	background: var(--interactive-accent);
+	background: transparent;
 }
 
 /* ------------------------------------------------------------------ */
@@ -751,6 +986,9 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	align-items: center;
 	justify-content: center;
 	padding: 16px;
+	box-sizing: border-box;
+	overflow: hidden;
+	overscroll-behavior: contain;
 	background: var(--background-modifier-cover);
 }
 
@@ -759,7 +997,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	flex-direction: column;
 	gap: 12px;
 	width: 100%;
-	max-width: 360px;
+	max-width: min(360px, 100%);
+	box-sizing: border-box;
 	padding: 16px;
 	border-radius: 8px;
 	background: var(--background-primary);
@@ -818,12 +1057,29 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	display: none;
 }
 
+/* Открытые поверх вида формы/диалоги: ширина задаётся содержимым,
+   а не fit-content родителя (иначе min(640px, 100%) схлопывается, §5.16). */
+.task-matrix-modal:has(> .task-matrix-form),
+.task-matrix-modal:has(> .task-matrix-edit-form) {
+	padding: 0;
+	width: min(640px, 100%);
+}
+
+.task-matrix-modal:has(> .task-matrix-dictionary-modal) {
+	padding: 0;
+	width: min(520px, 100%);
+}
+
 .task-matrix-form,
 .task-matrix-edit-form {
 	display: flex;
 	flex-direction: column;
 	gap: 10px;
-	width: min(440px, 92vw);
+	width: 640px;
+	max-width: 100%;
+	min-width: 0;
+	padding: 16px;
+	box-sizing: border-box;
 }
 
 .task-matrix-form-title,
@@ -836,9 +1092,10 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 .task-matrix-form-field,
 .task-matrix-edit-field {
 	display: grid;
-	grid-template-columns: 1fr auto;
+	grid-template-columns: minmax(0, 1fr) auto;
 	align-items: center;
 	gap: 4px 6px;
+	min-width: 0;
 }
 
 .task-matrix-form-field-label,
@@ -846,6 +1103,8 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	grid-column: 1 / -1;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
+	min-width: 0;
+	overflow-wrap: anywhere;
 }
 
 .task-matrix-form-field input,
@@ -856,13 +1115,17 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 .task-matrix-edit-field textarea {
 	grid-column: 1;
 	width: 100%;
+	min-width: 0;
+	max-width: 100%;
 	min-height: 34px;
+	box-sizing: border-box;
 	font-size: var(--font-ui-small);
 }
 
 .task-matrix-form-field textarea,
 .task-matrix-edit-field textarea {
 	resize: vertical;
+	overflow-wrap: anywhere;
 }
 
 .task-matrix-form-add {
@@ -966,6 +1229,9 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	align-items: center;
 	justify-content: center;
 	padding: 16px;
+	box-sizing: border-box;
+	overflow: hidden;
+	overscroll-behavior: contain;
 	background: var(--background-modifier-cover);
 }
 
@@ -984,8 +1250,9 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 }
 
 .task-matrix-modal {
-	max-height: 85vh;
-	max-width: min(520px, calc(100vw - 32px));
+	width: fit-content;
+	max-width: min(640px, 100%);
+	max-height: min(85vh, 100%);
 	overflow: auto;
 	padding: 16px;
 	border-radius: 10px;
@@ -993,6 +1260,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	border: 1px solid var(--background-modifier-border);
 	box-shadow: 0 10px 30px var(--background-modifier-box-shadow);
 	box-sizing: border-box;
+	min-width: 0;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1009,86 +1277,83 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		flex-direction: row;
 		flex-wrap: wrap;
 		align-items: center;
-		gap: 8px;
+		gap: 4px 8px;
+		padding: 4px 8px;
 	}
 
-	/* На узком экране фильтры скрыты за кнопкой «Фильтры»,
-	   чтобы панель не занимала полэкрана. */
-	.task-matrix-panel-toggle {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		flex: 1 1 auto;
-		min-width: 0;
-		min-height: 36px;
-		padding: 0 10px;
-		font-size: var(--font-ui-small);
-		font-weight: 500;
-		color: var(--text-normal);
-		background: var(--background-primary);
-		border: 1px solid var(--background-modifier-border);
-		border-radius: 8px;
-		cursor: pointer;
+	/* Строка 1: поиск растягивается, рядом компактные «Фильтр» и сброс (§5.8). */
+	.task-matrix-search {
+		flex: 1 1 100%;
+		gap: 4px;
 	}
 
-	.task-matrix-panel-toggle:hover {
-		background: var(--background-modifier-hover);
-	}
-
-	.task-matrix-panel-toggle svg {
-		width: 16px;
-		height: 16px;
-	}
-
-	.task-matrix-panel-toggle-label {
-		white-space: nowrap;
-		overflow: hidden;
-		text-overflow: ellipsis;
-	}
-
-	.task-matrix-panel-toggle-chevron {
-		display: inline-flex;
-		margin-left: auto;
-		color: var(--text-muted);
-		transition: transform 120ms ease;
-	}
-
-	.task-matrix-panel--expanded .task-matrix-panel-toggle-chevron {
-		transform: rotate(180deg);
-	}
-
-	/* Свёрнуто: видны только «Фильтры» и «Новая задача». */
-	.task-matrix-panel:not(.task-matrix-panel--expanded) > :not(.task-matrix-panel-toggle):not(.task-matrix-button-add) {
+	.task-matrix-search-label {
 		display: none;
 	}
 
+	.task-matrix-search-input {
+		min-height: 30px;
+		font-size: var(--font-ui-small);
+	}
+
+	.task-matrix-filter-toggle,
+	.task-matrix-filter-reset {
+		min-height: 30px;
+		padding: 0 8px;
+		font-size: var(--font-ui-smaller);
+	}
+
+	.task-matrix-filters {
+		gap: 4px 8px;
+	}
+
+	.task-matrix-filter-field {
+		grid-template-columns: minmax(0, 7.5em) minmax(0, 1fr);
+		flex: 1 1 100%;
+	}
+
 	.task-matrix-segmented {
-		width: 100%;
+		width: auto;
+		flex: 0 1 auto;
+		min-width: 0;
+		padding: 1px;
 	}
 
 	.task-matrix-segment {
-		flex: 1;
-		min-height: 36px;
+		flex: 0 1 auto;
+		min-height: 28px;
+		padding: 0 6px;
+		font-size: var(--font-smallest);
+	}
+
+	.task-matrix-button-reset-order {
+		min-height: 28px;
+		padding: 0 6px;
+		font-size: var(--font-smallest);
 	}
 
 	.task-matrix-tabs {
-		width: 100%;
-		justify-content: center;
+		width: auto;
+		flex: 0 1 auto;
+		justify-content: flex-start;
 		margin-left: 0;
 	}
 
 	.task-matrix-tab {
-		flex: 1;
-		min-height: 36px;
+		flex: 0 1 auto;
+		min-height: 28px;
+		padding: 0 6px;
+		font-size: var(--font-smallest);
 	}
 
 	.task-matrix-button-add {
 		flex: 0 0 auto;
 		width: auto;
 		justify-content: center;
-		min-height: 36px;
-		margin-top: 0;
-		margin-left: 0;
+		min-height: 28px;
+		padding: 0 8px;
+		margin: 0;
+		font-size: var(--font-ui-smaller);
 	}
 
 	.task-matrix-card {
@@ -1104,9 +1369,12 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	.task-matrix-quadrant {
 		width: 100%;
 	}
+}
 
+/* Увеличенные тач-цели — только на сенсорных устройствах, не в узкой панели десктопа. */
+@media (pointer: coarse) {
 	.task-matrix-card-actions {
-		gap: 0;
+		opacity: 1;
 	}
 
 	.task-matrix-icon-button {
@@ -1119,6 +1387,11 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		width: 44px;
 		height: 44px;
 		flex-basis: 44px;
+	}
+
+	.task-matrix-settings-reset-button {
+		min-height: 44px;
+		padding: 0 16px;
 	}
 }
 
@@ -1133,53 +1406,79 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		flex-direction: row;
 		flex-wrap: wrap;
 		width: 100%;
-		gap: 6px;
+		gap: 4px 8px;
+	}
+
+	/* «+» уходит в первую строку рядом с поиском — панель не растёт на строку (T039). */
+	.task-matrix-search {
+		flex: 1 1 auto;
+	}
+
+	.task-matrix-button-add {
+		order: 1;
+	}
+
+	.task-matrix-segmented,
+	.task-matrix-button-reset-order,
+	.task-matrix-tabs {
+		order: 2;
+	}
+
+	.task-matrix-filters,
+	.task-matrix-filter-hint {
+		order: 3;
 	}
 
 	.task-matrix-segmented {
 		width: auto;
-		flex: 1 1 45%;
+		flex: 0 1 auto;
 		min-width: 0;
 	}
 
 	.task-matrix-segment {
-		flex: 1;
-		min-height: 32px;
-		padding: 0 6px;
-		font-size: var(--font-ui-small);
+		flex: 0 1 auto;
+		min-height: 28px;
+		padding: 0 4px;
+		font-size: var(--font-smallest);
 	}
 
 	.task-matrix-button-reset-order {
-		flex: 1 1 45%;
-		min-height: 32px;
+		flex: 0 0 auto;
+		min-height: 28px;
+		font-size: var(--font-smallest);
 	}
 
 	.task-matrix-tabs {
 		width: auto;
-		flex: 1 1 100%;
+		flex: 0 1 auto;
 		margin-left: 0;
-		justify-content: center;
+		justify-content: flex-start;
 	}
 
 	.task-matrix-tab {
-		flex: 1;
-		min-height: 32px;
-		font-size: var(--font-ui-small);
+		flex: 0 1 auto;
+		min-height: 28px;
+		font-size: var(--font-smallest);
 	}
 
 	.task-matrix-button-add {
 		width: auto;
 		flex: 0 0 auto;
 		justify-content: center;
-		min-height: 36px;
+		min-height: 28px;
+		min-width: 30px;
+		padding: 0 8px;
 		margin: 0;
-		font-size: var(--font-ui-small);
+		font-size: var(--font-ui-smaller);
 	}
 
-	/* Развёрнуто: кнопка создания — отдельной строкой во всю ширину. */
-	.task-matrix-panel--expanded .task-matrix-button-add {
-		flex: 1 1 100%;
-		min-height: 40px;
+	/* На узком — короткая подпись «+ Задача»: понятно, что добавляет кнопка. */
+	.task-matrix-button-add-text {
+		display: none;
+	}
+
+	.task-matrix-button-add-short {
+		display: inline;
 	}
 
 	/* «Сбросить» в авторежиме на мобильных не нужен. */
@@ -1189,8 +1488,21 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 }
 
 /* ------------------------------------------------------------------ */
-/* Ультра-узкий вид (< 300 px ширины вида): каждая группа фильтров    */
-/* отдельной строкой, действия карточки переносятся под текст.        */
+/* Очень узкий вид (< 360 px): подпись фильтра над контролом, чтобы     */
+/* даты/поля диапазонов не обрезались (§5.8 п. 3–4, T039).              */
+/* ------------------------------------------------------------------ */
+
+@container task-matrix-view (max-width: 359px) {
+	.task-matrix-filter-field {
+		grid-template-columns: minmax(0, 1fr);
+		row-gap: 2px;
+	}
+}
+
+/* ------------------------------------------------------------------ */
+/* Ультра-узкий вид (< 300 px ширины вида): компактные отступы,        */
+/* действия карточки переносятся под текст; группы не растягиваются    */
+/* на всю строку, а переносятся естественно (§5.8 п. 7, T039).         */
 /* ------------------------------------------------------------------ */
 
 @container task-matrix-view (max-width: 299px) {
@@ -1199,16 +1511,12 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	}
 
 	.task-matrix-panel {
-		padding: 8px 10px;
-	}
-
-	.task-matrix-panel .task-matrix-segmented,
-	.task-matrix-panel .task-matrix-tabs {
-		flex: 1 1 100%;
+		padding: 4px 6px;
+		gap: 4px 8px;
 	}
 
 	.task-matrix-segment {
-		padding: 0 4px;
+		padding: 0 5px;
 	}
 
 	.task-matrix-tabs {
@@ -1216,10 +1524,10 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	}
 
 	.task-matrix-tab {
-		flex: 1 1 auto;
+		flex: 0 1 auto;
 		min-width: 0;
-		padding: 0 6px;
-		font-size: var(--font-ui-smaller);
+		padding: 0 5px;
+		font-size: var(--font-smallest);
 	}
 
 	.task-matrix-card {
@@ -1285,7 +1593,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	.task-matrix-filter-select,
 	.task-matrix-filter-toggle,
 	.task-matrix-filter-reset {
-		min-height: 36px;
+		min-height: 30px;
 	}
 
 	.task-matrix-filter-field {
@@ -1312,4 +1620,262 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	clip-path: inset(50%);
 	white-space: nowrap;
 	border: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Перетаскивание в квадрант (T036) и предпросмотр пункта (T035)       */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-quadrant--drop-target {
+	border-color: var(--interactive-accent);
+	box-shadow: inset 0 0 0 1px var(--interactive-accent);
+}
+
+.task-matrix-preview-popover {
+	padding: 10px 12px;
+	border-radius: 8px;
+	background: var(--background-primary);
+	border: 1px solid var(--background-modifier-border);
+	box-shadow: 0 8px 24px var(--background-modifier-box-shadow);
+	color: var(--text-normal);
+	font-size: var(--font-ui-small);
+	overflow-wrap: anywhere;
+}
+
+.task-matrix-preview-title {
+	margin-bottom: 4px;
+	font-size: var(--font-ui-medium);
+	font-weight: 600;
+}
+
+.task-matrix-preview-description > :first-child {
+	margin-top: 0;
+}
+
+.task-matrix-preview-description > :last-child {
+	margin-bottom: 0;
+}
+
+/* Инлайн-markdown заголовка карточки (§5.13). */
+.task-matrix-title strong {
+	font-weight: 700;
+}
+
+.task-matrix-title code {
+	padding: 0 3px;
+	border-radius: 3px;
+	background: var(--background-modifier-hover);
+}
+
+.task-matrix-title mark {
+	color: inherit;
+	background: var(--text-highlight-bg);
+}
+
+/* Жирные ключи параметров оценки в файле-списке (§5.12). */
+.task-matrix-param-key {
+	font-weight: 700;
+}
+
+/* ------------------------------------------------------------------ */
+/* Модал словаря и диалог переназначения (T034)                       */
+/* ------------------------------------------------------------------ */
+
+.task-matrix-dictionary-modal {
+	display: flex;
+	flex-direction: column;
+	width: 520px;
+	max-width: 100%;
+	padding: 16px;
+	box-sizing: border-box;
+}
+
+.task-matrix-modal-title {
+	margin: 0 0 8px;
+	font-size: var(--font-ui-large);
+	font-weight: 600;
+}
+
+.task-matrix-modal-field {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+	margin-bottom: 8px;
+	min-width: 0;
+}
+
+.task-matrix-modal-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+.task-matrix-modal-input {
+	width: 100%;
+	min-width: 0;
+	max-width: 100%;
+	min-height: 32px;
+	box-sizing: border-box;
+}
+
+.task-matrix-modal-error {
+	min-height: 1em;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-error);
+}
+
+.task-matrix-modal-text {
+	margin: 0 0 10px;
+	font-size: var(--font-ui-small);
+	color: var(--text-muted);
+}
+
+.task-matrix-modal-buttons {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.task-matrix-modal-buttons button {
+	min-height: 34px;
+	padding: 0 14px;
+	font-size: var(--font-ui-small);
+	border-radius: 6px;
+	cursor: pointer;
+}
+
+.task-matrix-modal-cancel {
+	color: var(--text-muted);
+	background: transparent;
+	border: 1px solid var(--background-modifier-border);
+}
+
+.task-matrix-modal-submit {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+	border: 1px solid var(--interactive-accent);
+}
+
+.task-matrix-modal-auto,
+.task-matrix-modal-manual {
+	color: var(--text-normal);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.task-matrix-dictionary-reassign-list {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	max-height: 40vh;
+	overflow: auto;
+	margin-bottom: 10px;
+}
+
+.task-matrix-dictionary-reassign-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	min-width: 0;
+}
+
+.task-matrix-dictionary-reassign-task {
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.task-matrix-dictionary-reassign-select {
+	max-width: 50%;
+}
+
+/* ------------------------------------------------------------------ */
+/* Настройки: словари и сброс (§5.14)                                 */
+/* ------------------------------------------------------------------ */
+
+/* Строка записи словаря — только два поля, без левой подписи/сводки. */
+.task-matrix-dictionary-row .setting-item-info {
+	display: none;
+}
+
+.task-matrix-dictionary-row .setting-item-control {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+}
+
+.task-matrix-dictionary-row input[type='text'],
+.task-matrix-dictionary-row input[type='number'] {
+	min-width: 0;
+	flex: 1 1 140px;
+}
+
+.task-matrix-dictionary-weight-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.task-matrix-dictionary-row input::placeholder {
+	color: var(--text-muted);
+	opacity: 1;
+}
+
+/* Единая вторичная кнопка «Сбросить» / «Сбросить всё» (§5.14 п. 3). */
+.task-matrix-settings-reset-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 28px;
+	padding: 0 12px;
+	font-size: var(--font-ui-smaller);
+	line-height: 1.2;
+	color: var(--text-normal);
+	background: transparent;
+	border: 1px solid var(--background-modifier-border-hover);
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.task-matrix-settings-reset-button:hover {
+	background: var(--background-modifier-hover);
+}
+
+.task-matrix-settings-reset-button:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+/* Кнопки подтверждения сброса: перебиваем стили кнопок окна настроек Obsidian. */
+.task-matrix-dictionary-reset .task-matrix-modal-cancel {
+	color: var(--text-normal);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.task-matrix-dictionary-reset .task-matrix-modal-submit {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+	border: 1px solid var(--interactive-accent);
+}
+
+.task-matrix-dictionary-reset .task-matrix-modal-submit:hover {
+	background: var(--interactive-accent-hover);
+}
+
+.task-matrix-filter-option-empty {
+	padding: 4px 6px;
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+}
+
+/* Липкие заголовки без щели под верхом области прокрутки (§5.17 п. 5):
+   убираем padding-top скроллера вида (его роль берёт margin панели). */
+.view-content.task-matrix-view {
+	padding-top: 0;
 }

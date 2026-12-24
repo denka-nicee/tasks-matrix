@@ -160,29 +160,21 @@ describe('T027 verify: иконки setIcon (P3-3)', () => {
 	});
 });
 
-describe('T027 verify: полный заголовок (P2-10)', () => {
-	it('без описания title ссылки = displayTitle', () => {
-		const root = mount();
-		const card = renderTaskCard(root, makeTask({ displayTitle: 'Only title' }));
-		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBe('Only title');
-	});
-
-	it('с описанием title = displayTitle + "\\n" + description', () => {
+describe('T035: заголовок без нативного title, доступное имя в aria-label (§5.3 п.5)', () => {
+	it('нативный title-атрибут убран и у ссылки, и у карточки', () => {
 		const root = mount();
 		const card = renderTaskCard(root, makeTask({ displayTitle: 'T', description: 'D details' }));
-		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBe('T\nD details');
-	});
-
-	it('пустое описание не добавляет вторую строку', () => {
-		const root = mount();
-		const card = renderTaskCard(root, makeTask({ displayTitle: 'T2', description: '' }));
-		expect(card.querySelector('.task-matrix-title')?.getAttribute('title')).toBe('T2');
-	});
-
-	it('renderTaskCard не ставит title на саму карточку (loadDescription остаётся владельцем)', () => {
-		const root = mount();
-		const card = renderTaskCard(root, makeTask({ displayTitle: 'T3', description: 'D' }));
+		const link = card.querySelector('.task-matrix-title');
+		expect(link?.getAttribute('title')).toBeNull();
 		expect(card.getAttribute('title')).toBeNull();
+	});
+
+	it('aria-label = "Open: <заголовок>", текст заголовка остаётся', () => {
+		const root = mount();
+		const card = renderTaskCard(root, makeTask({ displayTitle: 'Only title', description: 'D' }));
+		const link = card.querySelector('.task-matrix-title');
+		expect(link?.getAttribute('aria-label')).toBe('Open: Only title');
+		expect(link?.textContent).toBe('Only title');
 	});
 });
 
@@ -204,15 +196,15 @@ describe('T027 verify: регрессии карточки', () => {
 		expect(card.draggable).toBe(true);
 	});
 
-	it('hover/focus по заголовку вызывает onHover(task, card)', () => {
+	it('Ctrl/Cmd-наведение вызывает onPreview(task, card, event), обычное — нет', () => {
 		const root = mount();
-		const onHover = vi.fn();
+		const onPreview = vi.fn();
 		const task = makeTask({ displayTitle: 'Hov' });
-		const card = renderTaskCard(root, task, { onHover });
-		const link = card.querySelector('.task-matrix-title')!;
-		link.dispatchEvent(new MouseEvent('mouseenter', { bubbles: true }));
-		expect(onHover).toHaveBeenCalledWith(task, card);
-		link.dispatchEvent(new FocusEvent('focus', { bubbles: true }));
-		expect(onHover).toHaveBeenCalledTimes(2);
+		const card = renderTaskCard(root, task, { onPreview });
+		card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
+		expect(onPreview).not.toHaveBeenCalled();
+		card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, ctrlKey: true }));
+		expect(onPreview).toHaveBeenCalledWith(task, card, expect.any(MouseEvent));
+		card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true }));
 	});
 });

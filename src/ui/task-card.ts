@@ -8,7 +8,7 @@
  */
 
 import { createDiv, createEl, createSpan } from '../view/render.js';
-import type { Task } from '../model/types.js';
+import type { Quadrant, Task } from '../model/types.js';
 import { t, getLocale, type I18nKey } from '../i18n/index.js';
 import { formatDate, parseDate } from '../core/dates.js';
 import { formatEffort } from '../core/effort.js';
@@ -23,19 +23,133 @@ export interface CardActions {
 	onOpenSource?: (task: Task) => void;
 	/** Открыть меню действий задачи (кнопка «Действия», правый клик, long-press). */
 	onMenu?: (task: Task, anchor: HTMLElement) => void;
-	/** Ленивая подгрузка описания при наведении/фокусе (§7.12). */
-	onHover?: (task: Task, card: HTMLElement) => void;
+	/** Предпросмотр по Ctrl/Cmd-наведению (§5.4): заметка — штатное превью, пункт списка — поповер. */
+	onPreview?: (task: Task, card: HTMLElement, event: MouseEvent) => void;
 	/** Drag&drop: id перетаскиваемой задачи и позиция относительно цели. */
 	onDropTask?: (draggedId: string, target: Task, before: boolean) => void;
+	/** Drag&drop на тело квадранта (матрица): `setQuadrant` + ручной режим (§5.6). */
+	onDropQuadrant?: (draggedId: string, quadrant: Quadrant) => void;
 	/** Быстрая смена приоритета по клику на чип. */
 	onSetPriority?: (task: Task, anchor: HTMLElement) => void;
+	/** Словари настроек для подписей чипов (§5.2 п. 2). */
+	priorities?: ReadonlyArray<{ id: string; label?: string }>;
+	energies?: ReadonlyArray<{ id: string; label?: string }>;
+	/** Инлайн-markdown заголовка; вызывается только для строк с разметкой. */
+	renderInlineMarkdown?: (markdown: string, el: HTMLElement, sourcePath: string) => void;
 }
 
 /** Перевод известного id словаря; неизвестный id показывается как есть. */
-function dictionaryLabel(prefix: 'priority' | 'energy', id: string): string {
+function dictionaryLabel(
+	prefix: 'priority' | 'energy',
+	id: string,
+	defs?: ReadonlyArray<{ id: string; label?: string }>,
+): string {
+	const label = defs?.find((def) => def.id === id)?.label;
+	if (label) return label;
 	const key = `value.${prefix}.${id}` as I18nKey;
 	const translated = t(key);
 	return translated === key ? id : translated;
+}
+
+const SEQUENCE_SELECTOR = `.${PREFIX}-list, .${PREFIX}-quadrant-cards, .${PREFIX}-domain-cards`;
+
+/** При группировке по доменам бросок разрешён только в контейнер своего домена (§5.17 п. 2). */
+export function canDropOn(target: HTMLElement): boolean {
+	const group = target.closest<HTMLElement>('[data-drop-domain]');
+	if (!group) return true;
+	const dragged = target.ownerDocument.querySelector<HTMLElement>(
+		`.${PREFIX}-card--dragging`,
+	);
+	const draggedDomain = dragged?.getAttribute('data-domain') ?? null;
+	if (draggedDomain === null) return true;
+	return group.getAttribute('data-drop-domain') === draggedDomain;
+}
+
+function sequenceOf(card: HTMLElement): HTMLElement | null {
+	return card.closest<HTMLElement>(SEQUENCE_SELECTOR);
+}
+
+function indicatorOf(container: HTMLElement | null): HTMLElement | null {
+	if (!container) return null;
+	return (
+		Array.from(container.children).find((child) =>
+			child.classList.contains(`${PREFIX}-drop-indicator`),
+		) as HTMLElement | undefined ?? null
+	);
+}
+
+/**
+ * Показывает зазор вставки в `gap` контейнера: до или после карточки.
+ * Нижняя половина карточки N («after») и верхняя половина N+1 («before»)
+ * дают одну и ту же линию (середина gap между ними, §5.17 п. 1).
+ */
+export function showDropGap(card: HTMLElement, before: boolean): void {
+	const container = sequenceOf(card);
+	if (!container) return;
+	let indicator = indicatorOf(container);
+	if (!indicator) {
+		indicator = createDiv({
+			cls: `${PREFIX}-drop-indicator`,
+			attr: { 'aria-hidden': 'true' },
+		});
+		container.appendChild(indicator);
+	}
+	const containerRect = container.getBoundingClientRect();
+	const cardRect = card.getBoundingClientRect();
+	const gapRaw = parseFloat(getComputedStyle(container).rowGap || '0');
+	const gap = Number.isFinite(gapRaw) ? gapRaw : 0;
+	const centerY = before ? cardRect.top - gap / 2 : cardRect.bottom + gap / 2;
+	indicator.style.top = `${Math.round(centerY - containerRect.top + container.scrollTop - 1)}px`;
+	indicator.setAttribute('data-position', before ? 'before' : 'after');
+	indicator.classList.add(`${PREFIX}-drop-indicator--active`);
+}
+
+export function hideDropGap(card: HTMLElement): void {
+	indicatorOf(sequenceOf(card))?.classList.remove(`${PREFIX}-drop-indicator--active`);
+}
+
+export function hideAllDropGaps(doc: Document): void {
+	for (const el of Array.from(
+		doc.querySelectorAll(`.${PREFIX}-drop-indicator--active`),
+	)) {
+		el.classList.remove(`${PREFIX}-drop-indicator--active`);
+	}
+}
+
+/** Признаки инлайн-markdown в заголовке: без разметки заголовок остаётся текстом. */
+const INLINE_MARKDOWN_RE = /[*_`~=[\]\\]/;
+
+// Поколение показа предпросмотра: инкремент сбрасывает «уже показано» у всех
+// карточек (скролл закрывает hover-поповеры, Escape/клик — тоже, §5.17 п. 4).
+let previewGeneration = 0;
+let previewResetBound = false;
+
+function bindPreviewReset(): void {
+	if (previewResetBound || typeof document === 'undefined') return;
+	previewResetBound = true;
+	const bump = (): void => {
+		previewGeneration += 1;
+	};
+	document.addEventListener('scroll', bump, true);
+	document.addEventListener('pointerdown', bump, true);
+	document.addEventListener(
+		'keydown',
+		(event) => {
+			if (event.key === 'Escape') bump();
+		},
+		true,
+	);
+}
+
+/** Снимает `<p>`-обёртки и ссылки с отрендеренного инлайн-markdown заголовка. */
+export function flattenInlineMarkup(el: HTMLElement): void {
+	for (const p of Array.from(el.querySelectorAll('p'))) {
+		while (p.firstChild) p.parentNode?.insertBefore(p.firstChild, p);
+		p.remove();
+	}
+	for (const a of Array.from(el.querySelectorAll('a'))) {
+		a.replaceWith(...Array.from(a.childNodes));
+	}
 }
 
 function dueLabel(due: string): string {
@@ -47,7 +161,7 @@ export function renderTaskCard(
 	task: Task,
 	actions: CardActions = {},
 ): HTMLElement {
-	const { id, displayTitle, source, filePath, line, quadrant, quadrantSource, boost, description, subtasks, status } = task;
+	const { id, displayTitle, source, filePath, line, quadrant, quadrantSource, boost, subtasks, status } = task;
 
 	// listitem — только внутри role="list" (P2-4); такие контейнеры во всех режимах ставит render.ts.
 	const inList = container.closest('[role="list"]') !== null;
@@ -58,6 +172,7 @@ export function renderTaskCard(
 			'data-source': source,
 			'data-quadrant': quadrant,
 			'data-status': status,
+			'data-domain': task.domain,
 			...(inList ? { role: 'listitem' } : {}),
 		},
 	});
@@ -87,23 +202,39 @@ export function renderTaskCard(
 		attr: {
 			href: task.linkPath ?? task.filePath,
 			...(line !== undefined ? { 'data-line': String(line) } : {}),
-			// Полное название всегда в title (P2-10); описание — второй строкой.
-			title: description ? `${displayTitle}\n${description}` : displayTitle,
 		},
-		text: displayTitle,
 	});
 	titleLink.setAttribute('data-action', 'open-link');
 	titleLink.setAttribute('aria-label', `${t('menu.open')}: ${displayTitle}`);
+	if (actions.renderInlineMarkdown && INLINE_MARKDOWN_RE.test(displayTitle)) {
+		actions.renderInlineMarkdown(displayTitle, titleLink, filePath);
+	} else {
+		titleLink.textContent = displayTitle;
+	}
 	if (actions.onOpenLink) {
 		titleLink.addEventListener('click', (event) => {
 			event.preventDefault();
 			actions.onOpenLink!(task);
 		});
 	}
-	if (actions.onHover) {
-		const request = (): void => actions.onHover!(task, card);
-		titleLink.addEventListener('mouseenter', request);
-		titleLink.addEventListener('focus', request);
+	if (actions.onPreview) {
+		// Один показ на наведение: повторные mousemove по той же карточке не
+		// перезапускают hover-link/поповер (без мигания, §5.4, §5.17 п. 4).
+		// Уход курсора, скролл и Escape сбрасывают состояние.
+		bindPreviewReset();
+		let shownGeneration = -1;
+		card.addEventListener('mousemove', (event) => {
+			if (!(event.ctrlKey || event.metaKey) || event.buttons !== 0) {
+				shownGeneration = -1;
+				return;
+			}
+			if (shownGeneration === previewGeneration) return;
+			shownGeneration = previewGeneration;
+			actions.onPreview!(task, card, event);
+		});
+		card.addEventListener('mouseleave', () => {
+			shownGeneration = -1;
+		});
 	}
 	body.appendChild(titleLink);
 
@@ -126,7 +257,7 @@ export function renderTaskCard(
 		chip(undefined, task.domain, `${t('card.domain')}: ${task.domain}`, `${PREFIX}-chip--domain`);
 	}
 	if (task.priority) {
-		const label = dictionaryLabel('priority', task.priority);
+		const label = dictionaryLabel('priority', task.priority, actions.priorities);
 		if (actions.onSetPriority) {
 			const button = createEl('button', {
 				cls: `${PREFIX}-chip ${PREFIX}-chip--priority ${PREFIX}-chip--clickable`,
@@ -161,7 +292,7 @@ export function renderTaskCard(
 		chip(undefined, label, `${t('card.meta.effort')}: ${label}`);
 	}
 	if (task.energy) {
-		const label = dictionaryLabel('energy', task.energy);
+		const label = dictionaryLabel('energy', task.energy, actions.energies);
 		chip(
 			t('card.meta.energy'),
 			label,
@@ -245,10 +376,7 @@ export function renderTaskCard(
 
 	// Drag&drop на десктопе: порядок вручную, остальные остаются авто.
 	if (actions.onDropTask && (status === 'todo' || status === 'doing')) {
-		const clearIndicator = (): void => {
-			card.classList.remove('task-matrix-card--drop-before');
-			card.classList.remove('task-matrix-card--drop-after');
-		};
+		const clearIndicator = (): void => hideDropGap(card);
 		const dropBefore = (event: DragEvent): boolean => {
 			const rect = card.getBoundingClientRect();
 			return event.clientY < rect.top + rect.height / 2;
@@ -263,17 +391,27 @@ export function renderTaskCard(
 		});
 		card.addEventListener('dragend', () => {
 			card.classList.remove('task-matrix-card--dragging');
-			clearIndicator();
+			hideAllDropGaps(card.ownerDocument);
 		});
 		card.addEventListener('dragover', (event) => {
+			if (!canDropOn(card)) {
+				clearIndicator();
+				return;
+			}
 			event.preventDefault();
 			if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-			const before = dropBefore(event);
-			card.classList.toggle('task-matrix-card--drop-before', before);
-			card.classList.toggle('task-matrix-card--drop-after', !before);
+			showDropGap(card, dropBefore(event));
 		});
-		card.addEventListener('dragleave', clearIndicator);
+		card.addEventListener('dragleave', (event) => {
+			const related = event.relatedTarget as Node | null;
+			if (related && card.contains(related)) return;
+			clearIndicator();
+		});
 		card.addEventListener('drop', (event) => {
+			if (!canDropOn(card)) {
+				clearIndicator();
+				return;
+			}
 			event.preventDefault();
 			const before = dropBefore(event);
 			clearIndicator();

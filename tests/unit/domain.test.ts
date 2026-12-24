@@ -56,14 +56,15 @@ describe('domain — parseDomainFrontmatter (§7.2)', () => {
 		expect(parseDomainFrontmatter({ weight: undefined }, 'A').weight).toBe(0);
 	});
 
-	it('subdomains: метка по умолчанию = id, невалидные записи пропускаются', () => {
+	it('subdomains: метка по умолчанию = id, строки читаются, невалидные пропускаются', () => {
 		const domain = parseDomainFrontmatter(
 			{
 				subdomains: [
 					{ id: 'a', weight: 1 },
 					{ weight: 2 }, // без id — пропускается
 					{ id: 'b', label: 'B', weight: 'x' }, // нечисловой вес → 0
-					'не-объект', // пропускается
+					'legacy/plain', // строка → {id, label, weight: 0}
+					42, // не объект и не строка — пропускается
 				],
 			},
 			'D',
@@ -71,6 +72,7 @@ describe('domain — parseDomainFrontmatter (§7.2)', () => {
 		expect(domain.subdomains).toEqual([
 			{ id: 'a', label: 'a', weight: 1 },
 			{ id: 'b', label: 'B', weight: 0 },
+			{ id: 'legacy/plain', label: 'legacy/plain', weight: 0 },
 		]);
 	});
 
@@ -114,11 +116,12 @@ describe('domain — пути (§7.2)', () => {
 		expect(domainIdOfPath('Tasks/Note.md')).toBe('Tasks');
 	});
 
-	it('поддомен: второй сегмент', () => {
+	it('поддомен: весь путь папок внутри домена', () => {
 		expect(subdomainIdOfPath('Work/BPMS/Report.md')).toBe('BPMS');
+		expect(subdomainIdOfPath('Work/repair/cost/t.md')).toBe('repair/cost');
 		expect(subdomainIdOfPath('Work/Report.md')).toBeUndefined();
 		expect(subdomainIdOfPath('Note.md')).toBeUndefined();
-		expect(subdomainIdOfPath('A/B/C/D.md')).toBe('B');
+		expect(subdomainIdOfPath('A/B/C/D.md')).toBe('B/C');
 	});
 
 	it('defaultDomain', () => {

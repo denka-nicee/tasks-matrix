@@ -10,11 +10,12 @@
  * - меню доступно с клавиатуры, по правому клику и long-press (мобильные).
  */
 
-import { ItemView, Notice, TFile, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, MarkdownRenderer, Notice, TFile, getLanguage, type WorkspaceLeaf } from 'obsidian';
 
 import { TaskStore } from '../data/task-store.js';
 import type { Quadrant, Status, Task, TaskMatrixSettings } from '../model/types.js';
 import { today } from '../core/dates.js';
+import { defaultDomain, subdomainWeight } from '../core/domain.js';
 import { scoreTask } from '../core/scoring.js';
 import { writeNote } from '../data/write-note.js';
 import type { FileRef } from '../data/write-note.js';
@@ -36,23 +37,21 @@ import {
 import { renderCompletedTab } from './completed-tab.js';
 import { initialViewState, type ViewState } from './state.js';
 import { renderTaskMenu, type TaskMenuActions } from '../ui/task-menu.js';
-import { openTaskForm } from '../ui/task-form.js';
+import { openTaskForm, type TaskFormAddKind, type TaskFormAddValue } from '../ui/task-form.js';
 import { openEditForm } from '../ui/edit-form.js';
-import { createDescriptionLoader, type DescriptionLoader } from '../ui/description.js';
+import { TaskPreviewPopover } from '../ui/preview-popover.js';
+import { flattenInlineMarkup } from '../ui/task-card.js';
 import { bindEscapeClose, bindOutsideClose, focusFirst } from '../ui/a11y.js';import { addDictionaryEntry } from '../settings/dictionaries.js';
 import { setLocale, t, type I18nKey } from '../i18n/index.js';
 
 const XHTML = 'http://www.w3.org/1999/xhtml';
 
-/** Язык интерфейса по настройкам (§7.11). */
-function resolveViewLocale(locale: 'auto' | 'en' | 'ru'): 'en' | 'ru' {
-	if (locale === 'en') return 'en';
-	if (locale === 'ru') return 'ru';
-	return typeof navigator !== 'undefined' && navigator.language
-		? navigator.language.toLowerCase().startsWith('ru')
-			? 'ru'
-			: 'en'
-		: 'en';
+/** Язык интерфейса по Obsidian `getLanguage()` (fallback navigator.language, §5.14 п. 5). */
+function resolveViewLocale(): 'en' | 'ru' {
+	const language = getLanguage();
+	const detected =
+		language || (typeof navigator !== 'undefined' && navigator.language) || 'en';
+	return detected.toLowerCase().startsWith('ru') ? 'ru' : 'en';
 }
 
 export class TaskMatrixView extends ItemView {
@@ -65,9 +64,9 @@ export class TaskMatrixView extends ItemView {
 	 * в `settings.view` не пишется и между сессиями не сохраняется.
 	 */
 	private filter: FilterState = { ...EMPTY_FILTER };
+	/** Строка фильтров раскрыта; переживает перерисовку панели (§5.8 п. 2). */
+	private filtersOpen = false;
 	private unsubscribe?: () => void;
-	/** Фильтры панели развёрнуты на узком экране (несохраняемое UI-состояние). */
-	private panelExpanded = false;
 
 	/** Задачи последней сборки — источник порядка для «Выше»/«Ниже». */
 	private tasks: Task[] = [];
@@ -79,7 +78,7 @@ export class TaskMatrixView extends ItemView {
 	private menuTriggerAction = 'menu';
 	/** После записи из <select> меню переоткрывается, а не закрывается записью (P2-5). */
 	private menuReopen: { taskId: string; selectAction: string } | null = null;
-	private descriptions?: DescriptionLoader;
+	private previewPopover?: TaskPreviewPopover;
 
 	constructor(
 		leaf: WorkspaceLeaf,
@@ -108,7 +107,7 @@ export class TaskMatrixView extends ItemView {
 
 	protected async onOpen(): Promise<void> {
 		this.filter = { ...EMPTY_FILTER };
-		setLocale(resolveViewLocale(this.settings.locale));
+		setLocale(resolveViewLocale());
 		this.contentEl.classList.add('task-matrix-view');
 		await this.render();
 		this.unsubscribe = this.store.onUpdate(() => this.refresh());
@@ -117,6 +116,7 @@ export class TaskMatrixView extends ItemView {
 	protected async onClose(): Promise<void> {
 		this.unsubscribe?.();
 		this.unsubscribe = undefined;
+		this.previewPopover?.hide();
 		this.closeMenu(false);
 	}
 
@@ -166,11 +166,40 @@ export class TaskMatrixView extends ItemView {
 		return hasActiveFilters(this.effectiveFilter());
 	}
 
-	/** Восстанавливает фокус в поиске/селекте после перерисовки панели от ввода. */
-	private restoreFilterFocus(saved: { kind: 'search' | 'select'; index: number; start: number | null; end: number | null } | null): void {
+	/** Восстанавливает фокус в поиске/фильтре после перерисовки панели от ввода. */
+	private restoreFilterFocus(saved: {
+		kind: 'search' | 'input' | 'multi';
+		index: number;
+		start: number | null;
+		end: number | null;
+		/** Для мультиселекта: ключ фильтра и значение чекбокса (null — триггер). */
+		key?: string;
+		value?: string | null;
+	} | null): void {
 		if (!saved) return;
+		if (saved.kind === 'multi' && saved.key !== undefined) {
+			const multi = this.contentEl.querySelector<HTMLElement>(
+				`.task-matrix-filter-multi[data-filter-key="${saved.key}"]`,
+			);
+			if (!multi) return;
+			const trigger = multi.querySelector<HTMLButtonElement>(
+				'.task-matrix-filter-multi-trigger',
+			);
+			if (saved.value !== undefined && saved.value !== null) {
+				const checkbox = Array.from(
+					multi.querySelectorAll<HTMLInputElement>('.task-matrix-filter-checkbox'),
+				).find((input) => input.value === saved.value);
+				if (checkbox) {
+					if (trigger?.getAttribute('aria-expanded') === 'false') trigger.click();
+					checkbox.focus();
+					return;
+				}
+			}
+			trigger?.focus();
+			return;
+		}
 		const selector =
-			saved.kind === 'search' ? '.task-matrix-search-input' : '.task-matrix-filter-select';
+			saved.kind === 'search' ? '.task-matrix-search-input' : '.task-matrix-filter-input';
 		const target = this.contentEl.querySelectorAll<HTMLElement>(selector)[saved.index];
 		if (!target) return;
 		target.focus();
@@ -195,15 +224,53 @@ export class TaskMatrixView extends ItemView {
 		const restoreTaskId = this.menuEl ? (reopen?.taskId ?? this.menuTaskId) : null;
 		const restoreAction = this.menuTriggerAction;
 		this.closeMenu(false);
+		this.previewPopover?.hide();
 		const doc = this.contentEl.ownerDocument;
 		const activeEl = doc?.activeElement;
-		let savedFocus: { kind: 'search' | 'select'; index: number; start: number | null; end: number | null } | null = null;
+		let savedFocus: {
+			kind: 'search' | 'input' | 'multi';
+			index: number;
+			start: number | null;
+			end: number | null;
+			key?: string;
+			value?: string | null;
+		} | null = null;
 		if (activeEl instanceof HTMLInputElement && activeEl.classList.contains('task-matrix-search-input')) {
 			savedFocus = { kind: 'search', index: 0, start: activeEl.selectionStart, end: activeEl.selectionEnd };
-		} else if (activeEl instanceof HTMLSelectElement && activeEl.classList.contains('task-matrix-filter-select')) {
-			const selects = Array.from(this.contentEl.querySelectorAll('.task-matrix-filter-select'));
-			const index = selects.indexOf(activeEl);
-			if (index >= 0) savedFocus = { kind: 'select', index, start: null, end: null };
+		} else if (
+			activeEl instanceof HTMLInputElement &&
+			activeEl.classList.contains('task-matrix-filter-checkbox')
+		) {
+			const key = activeEl
+				.closest('.task-matrix-filter-multi')
+				?.getAttribute('data-filter-key');
+			if (key) {
+				savedFocus = {
+					kind: 'multi',
+					index: 0,
+					start: null,
+					end: null,
+					key,
+					value: activeEl.value,
+				};
+			}
+		} else if (
+			activeEl instanceof HTMLButtonElement &&
+			activeEl.classList.contains('task-matrix-filter-multi-trigger')
+		) {
+			const key = activeEl
+				.closest('.task-matrix-filter-multi')
+				?.getAttribute('data-filter-key');
+			if (key) {
+				savedFocus = { kind: 'multi', index: 0, start: null, end: null, key, value: null };
+			}
+		} else if (
+			activeEl instanceof HTMLInputElement &&
+			activeEl.classList.contains('task-matrix-filter-input')
+		) {
+			const inputs = Array.from(this.contentEl.querySelectorAll('.task-matrix-filter-input'));
+			const index = inputs.indexOf(activeEl);
+			if (index >= 0) savedFocus = { kind: 'input', index, start: null, end: null };
 		}
 
 		const tasks = await this.store.buildTasks(this.app, this.settings);
@@ -227,18 +294,17 @@ export class TaskMatrixView extends ItemView {
 			tasks,
 			state: this.state,
 			hasRoot: !!this.settings.tasksRoot,
-			panelExpanded: this.panelExpanded,
 			filter: effective,
 			priorities: dicts.priorities,
 			energies: dicts.energies,
 			domains: dicts.domains,
+			filtersOpen: this.filtersOpen,
+			onFiltersToggle: (open) => {
+				this.filtersOpen = open;
+			},
 			onFilterChange,
 			onFilterReset,
 			panelActions: {
-				onTogglePanel: () => {
-					this.panelExpanded = !this.panelExpanded;
-					this.refresh();
-				},
 				onModeChange: (matrix) => {
 					this.state.showQuadrants = matrix;
 					this.settings.view.showQuadrants = matrix;
@@ -255,6 +321,8 @@ export class TaskMatrixView extends ItemView {
 					this.state.manualOrder = manual;
 					this.settings.view.manualOrder = manual;
 					this.persist?.();
+					// Кэш задач хранит разрешённый квадрант по старому режиму — пересобираем.
+					this.store.invalidateAll();
 					this.refresh();
 				},
 				onResetOrder: () => void this.resetManualOrder(),
@@ -272,11 +340,18 @@ export class TaskMatrixView extends ItemView {
 				onOpenLink: (task) => void this.openTaskTarget(task),
 				onOpenSource: (task) => void this.openFile(task.filePath, task.line),
 				onMenu: (task, anchor) => this.openMenu(task, anchor),
-				onHover: (task, card) => this.loadDescription(task, card),
+				onPreview: (task, card, event) => this.openPreview(task, card, event),
+				priorities: dicts.priorities,
+				energies: dicts.energies,
+				renderInlineMarkdown: (markdown, el, sourcePath) =>
+					this.renderInlineMarkdown(markdown, el, sourcePath),
 				// При активном фильтре перетаскивание не стартует (§5.3.4).
 				onDropTask: filterActive
 					? undefined
 					: (draggedId, target, before) => void this.dropTask(draggedId, target, before),
+				onDropQuadrant: filterActive
+					? undefined
+					: (draggedId, quadrant) => void this.dropToQuadrant(draggedId, quadrant),
 				onSetPriority: (task, anchor) => this.openPriorityMenu(task, anchor),
 			},
 			completedRenderer: (content, filtered) => {
@@ -287,6 +362,11 @@ export class TaskMatrixView extends ItemView {
 					},
 					onOpenLink: (task) => void this.openTaskTarget(task),
 					onOpenSource: (task) => void this.openFile(task.filePath, task.line),
+					priorities: dicts.priorities,
+					energies: dicts.energies,
+					onPreview: (task, card, event) => this.openPreview(task, card, event),
+					renderInlineMarkdown: (markdown, el, sourcePath) =>
+						this.renderInlineMarkdown(markdown, el, sourcePath),
 				});
 			},
 		});
@@ -473,18 +553,32 @@ export class TaskMatrixView extends ItemView {
 		await leaf.openFile(file, line !== undefined ? { eState: { line } } : undefined);
 	}
 
-	/** Ленивое описание при наведении: один раз на карточку, с кэшем (§7.12). */
-	private loadDescription(task: Task, card: HTMLElement): void {
-		if (card.dataset.descriptionLoaded === 'true') return;
-		card.dataset.descriptionLoaded = 'true';
-		if (!this.descriptions) this.descriptions = createDescriptionLoader(this.app);
-		const known = this.descriptions.peek(task.filePath);
-		if (known !== undefined) {
-			if (known !== '') card.title = known;
+	/**
+	 * Ctrl/Cmd-наведение (§5.4): заметка — штатное превью Obsidian через
+	 * `hover-link`, пункт списка — поповер с описанием только этого пункта.
+	 */
+	private openPreview(task: Task, card: HTMLElement, event: MouseEvent): void {
+		if (task.source === 'note') {
+			this.app.workspace.trigger('hover-link', {
+				event,
+				source: 'task-matrix',
+				hoverParent: this.leaf,
+				targetEl: card,
+				linktext: task.filePath,
+				sourcePath: task.filePath,
+			});
 			return;
 		}
-		void this.descriptions.load(task.filePath).then((text) => {
-			if (text) card.title = text;
+		if (!this.previewPopover) {
+			this.previewPopover = new TaskPreviewPopover(this.app, this);
+		}
+		this.previewPopover.show(task, card);
+	}
+
+	/** Инлайн-markdown заголовка карточки; без обёрток `<p>` и вложенных ссылок. */
+	private renderInlineMarkdown(markdown: string, el: HTMLElement, sourcePath: string): void {
+		void MarkdownRenderer.render(this.app, markdown, el, sourcePath, this).then(() => {
+			flattenInlineMarkup(el);
 		});
 	}
 
@@ -680,26 +774,50 @@ export class TaskMatrixView extends ItemView {
 	/* Ручной порядок                                                     */
 	/* ------------------------------------------------------------------ */
 
-	/** Визуальная группа задачи: активные задачи того же квадранта/домена. */
-	private visualGroup(task: Task): Task[] {
+	/**
+	 * Активные задачи визуальной группы: того же квадранта/домена
+	 * (или все в режиме списка). `quadrant` — целевой квадрант для drop,
+	 * `domainId` — целевой домен группы назначения.
+	 */
+	private visualGroup(
+		task: Task,
+		quadrant: Quadrant | undefined = task.quadrant,
+		domainId: string = task.domain,
+	): Task[] {
 		const active = this.tasks.filter(
 			(candidate) => candidate.status === 'todo' || candidate.status === 'doing',
 		);
-		if (!this.state.showQuadrants) return active;
-		const sameQuadrant = active.filter((candidate) => candidate.quadrant === task.quadrant);
-		return this.state.groupByDomain
-			? sameQuadrant.filter((candidate) => candidate.domain === task.domain)
-			: sameQuadrant;
+		// Видимая группа: квадрант — только в матрице; домен — при группировке
+		// по доменам в любом режиме; иначе весь плоский список (§5.17 п. 2–3).
+		let group = active;
+		if (this.state.showQuadrants) {
+			group = group.filter((candidate) => candidate.quadrant === quadrant);
+		}
+		if (this.state.groupByDomain) {
+			group = group.filter((candidate) => candidate.domain === domainId);
+		}
+		return group;
+	}
+
+	/** Включает ручной режим и сохраняет настройку (§5.6 п. 2). */
+	private enableManualMode(): void {
+		if (this.state.manualOrder) return;
+		this.state.manualOrder = true;
+		this.settings.view.manualOrder = true;
+		this.store.invalidateAll();
+		this.persist?.();
 	}
 
 	/**
 	 * Оценка задачи по формуле §7.5 для расчёта `boost`.
-	 * Веса домена/поддомена здесь не учитываются: в пределах группы они
-	 * постоянны и взаимно сокращаются при упорядочивании.
-	 * shortcut: cross-domain weights ignored in matrix-flat ordering, revisit
-	 * if domain weights become non-zero and ordering must respect them exactly.
+	 * Учитывает веса домена/поддомена: в плоском виде они влияют на порядок,
+	 * поэтому соседи назначения оцениваются так же, как в `task-store`.
 	 */
-	private scoreParts(task: Task): { baseValue: number; effortFactor: number; energyFactor: number } {
+	private scoreParts(
+		task: Task,
+		domainDefs?: Map<string, ReturnType<typeof defaultDomain>>,
+	): { baseValue: number; effortFactor: number; energyFactor: number } {
+		const domainDef = domainDefs?.get(task.domain) ?? defaultDomain(task.domain);
 		const { components } = scoreTask(
 			{
 				priority: task.priority,
@@ -707,8 +825,8 @@ export class TaskMatrixView extends ItemView {
 				effort: task.effort,
 				energy: task.energy,
 				boost: 0,
-				domainWeight: 0,
-				subdomainWeight: 0,
+				domainWeight: domainDef.weight,
+				subdomainWeight: subdomainWeight(domainDef, task.subdomain),
 				listWeight: task.listWeight,
 			},
 			this.settings,
@@ -744,9 +862,16 @@ export class TaskMatrixView extends ItemView {
 		below: Task | undefined,
 	): Promise<void> {
 		if (above === undefined && below === undefined) return;
+		const domainDefs = new Map(
+			collectDomains(this.app, this.settings).map((def) => [def.id, def]),
+		);
 		const scoreOf = (candidate: Task): number => {
-			const parts = this.scoreParts(candidate);
-			return parts.baseValue + (candidate.boost ?? 0);
+			const parts = this.scoreParts(candidate, domainDefs);
+			// Полная оценка (как в task-store): (base + boost) / effortFactor * energyFactor.
+			return (
+				((parts.baseValue + (candidate.boost ?? 0)) / parts.effortFactor) *
+				parts.energyFactor
+			);
 		};
 
 		let upper: { score: number } | null = null;
@@ -760,7 +885,7 @@ export class TaskMatrixView extends ItemView {
 			lower = { score: scoreOf(above) };
 		}
 
-		const parts = this.scoreParts(task);
+		const parts = this.scoreParts(task, domainDefs);
 		const result = calculateBoost({
 			task,
 			upper,
@@ -775,32 +900,52 @@ export class TaskMatrixView extends ItemView {
 		this.refresh();
 	}
 
-	/** Drag&drop: переносит задачу к цели и включает ручной порядок. */
+	/** Drag&drop на карточку: порядок в группе; между квадрантами — ещё и ручной квадрант (§5.6). */
 	private async dropTask(draggedId: string, target: Task, before: boolean): Promise<void> {
 		if (this.isFilterActive()) return;
 		const dragged = this.tasks.find((candidate) => candidate.id === draggedId);
 		if (dragged === undefined || dragged.id === target.id) return;
+		// При группировке по доменам перенос между доменами запрещён (§5.17 п. 2).
+		if (this.state.groupByDomain && dragged.domain !== target.domain) return;
 
-		if (!this.state.manualOrder) {
-			this.state.manualOrder = true;
-			this.settings.view.manualOrder = true;
-			this.persist?.();
-		}
+		this.enableManualMode();
 
-		const group = this.visualGroup(dragged).filter((candidate) => candidate.id !== dragged.id);
+		const crossQuadrant = this.state.showQuadrants && dragged.quadrant !== target.quadrant;
+		if (crossQuadrant) await this.setQuadrant(dragged, target.quadrant);
+
+		const quadrant = crossQuadrant ? target.quadrant : dragged.quadrant;
+		const group = this.visualGroup(dragged, quadrant, target.domain).filter(
+			(candidate) => candidate.id !== dragged.id,
+		);
 		const index = group.findIndex((candidate) => candidate.id === target.id);
 		if (index === -1) return;
 		const insertAt = before ? index : index + 1;
 		await this.writePosition(dragged, group[insertAt - 1], group[insertAt]);
 	}
 
-	/** Сбрасывает все ручные поправки (boost) у активных задач. */
+	/** Drag&drop на тело квадранта: ручной квадрант + ручной режим, boost не меняется (§5.6 п. 2). */
+	private async dropToQuadrant(draggedId: string, quadrant: Quadrant): Promise<void> {
+		if (this.isFilterActive()) return;
+		const dragged = this.tasks.find((candidate) => candidate.id === draggedId);
+		if (dragged === undefined || dragged.quadrant === quadrant) return;
+		this.enableManualMode();
+		await this.setQuadrant(dragged, quadrant);
+	}
+
+	/** Сбрасывает ручные поправки: boost и ручные квадранты активных задач (§5.6 п. 4). */
 	private async resetManualOrder(): Promise<void> {
 		const tasks = this.tasks.filter(
-			(task) => (task.boost ?? 0) !== 0 && (task.status === 'todo' || task.status === 'doing'),
+			(task) =>
+				(task.status === 'todo' || task.status === 'doing') &&
+				((task.boost ?? 0) !== 0 || task.manualQuadrant !== undefined),
 		);
 		for (const task of tasks) {
-			await resetBoost(this.app, task, this.resolveFile(task));
+			if ((task.boost ?? 0) !== 0) {
+				await resetBoost(this.app, task, this.resolveFile(task));
+			}
+			if (task.manualQuadrant !== undefined) {
+				await this.setQuadrant(task, 'auto');
+			}
 			this.store.invalidateFile(task.filePath);
 		}
 		this.refresh();
@@ -845,18 +990,18 @@ export class TaskMatrixView extends ItemView {
 
 	/** «+» в форме создания: значение сразу попадает в настройки/домены (§7.10). */
 	private async addDictionaryValue(
-		kind: 'priority' | 'energy' | 'domain' | 'subdomain',
-		value: string,
+		kind: TaskFormAddKind,
+		value: TaskFormAddValue,
 		domain?: string,
 	): Promise<void> {
-		if (kind === 'domain') {
+		if (kind === 'domain' && typeof value === 'string') {
 			await ensureDomainFolder(this.app, this.settings, value);
 			this.store.invalidateAll();
-		} else if (kind === 'subdomain' && domain) {
+		} else if (kind === 'subdomain' && domain && typeof value === 'string') {
 			await addSubdomainToDomain(this.app, this.settings, domain, value);
 			this.store.invalidateAll();
-		} else if (kind !== 'subdomain') {
-			addDictionaryEntry(this.settings, kind, value);
+		} else if (kind === 'priority' || kind === 'energy') {
+			if (typeof value !== 'string') addDictionaryEntry(this.settings, kind, value);
 		}
 		this.persist?.();
 	}
