@@ -234,7 +234,7 @@ describe('T036: drop между квадрантами в виде', () => {
 		expect(internals(view).state.manualOrder).toBe(false);
 	});
 
-	it('группировка по доменам: drop на карточку другого квадранта другого домена пишет boost', async () => {
+	it('группировка по доменам: drop на карточку другого домена запрещён (§5.17 п. 2)', async () => {
 		const { app, fms } = createApp(['Tasks/Work/A.md', 'Tasks/Home/B.md']);
 		const a = makeTask({
 			id: 'note:Tasks/Work/A.md',
@@ -254,9 +254,10 @@ describe('T036: drop между квадрантами в виде', () => {
 		await internals(view).dropTask(a.id, b, true);
 		await flush();
 
+		// Цель другого домена бросок не принимает: ни квадрант, ни boost не меняются.
 		const fmA = fms.get('Tasks/Work/A.md')!;
-		expect(fmA.quadrant).toBe('q3');
-		expect(typeof fmA.boost).toBe('number');
+		expect('quadrant' in fmA).toBe(false);
+		expect('boost' in fmA).toBe(false);
 	});
 });
 
@@ -364,5 +365,66 @@ describe('T036: ручной квадрант в авто/ручном режи�
 		const task = tasks[0]!;
 		expect(task.quadrant).toBe('q1');
 		expect(task.quadrantSource).toBe('manual');
+	});
+});
+
+describe('T043: индикатор-зазор DnD и ограничение по домену (§5.17)', () => {
+	it('нижняя половина карточки N и верхняя N+1 дают одну линию в gap', async () => {
+		const { showDropGap, hideDropGap } = await import('../src/ui/task-card.js');
+		const container = document.createElement('div');
+		container.className = 'task-matrix-list';
+		container.style.rowGap = '8px';
+		const cardA = document.createElement('div');
+		const cardB = document.createElement('div');
+		container.appendChild(cardA);
+		container.appendChild(cardB);
+		document.body.appendChild(container);
+		const rect = (top: number, bottom: number): DOMRect =>
+			({ top, bottom, left: 0, right: 100, width: 100, height: bottom - top, x: 0, y: top, toJSON: () => ({}) }) as DOMRect;
+		container.getBoundingClientRect = () => rect(0, 200);
+		cardA.getBoundingClientRect = () => rect(0, 40);
+		cardB.getBoundingClientRect = () => rect(48, 88);
+
+		showDropGap(cardA, false);
+		const indicator = container.querySelector<HTMLElement>('.task-matrix-drop-indicator')!;
+		expect(indicator.classList.contains('task-matrix-drop-indicator--active')).toBe(true);
+		const afterA = indicator.style.top;
+		hideDropGap(cardA);
+
+		showDropGap(cardB, true);
+		expect(container.querySelectorAll('.task-matrix-drop-indicator')).toHaveLength(1);
+		expect(indicator.style.top).toBe(afterA);
+		expect(indicator.getAttribute('data-position')).toBe('before');
+		// Никаких рамок карточек как индикатора.
+		expect(cardA.className).not.toContain('drop-before');
+		expect(cardB.className).not.toContain('drop-after');
+	});
+
+	it('при группировке по доменам карточка чужого домена не показывает зазор', () => {
+		const root = document.createElement('div');
+		document.body.appendChild(root);
+		const work = makeTask({ id: 'note:Tasks/Work/A.md', filePath: 'Tasks/Work/A.md', domain: 'Work' });
+		const work2 = makeTask({ id: 'note:Tasks/Work/B.md', filePath: 'Tasks/Work/B.md', domain: 'Work', displayTitle: 'B' });
+		const home = makeTask({ id: 'note:Tasks/Home/C.md', filePath: 'Tasks/Home/C.md', domain: 'Home', displayTitle: 'C' });
+		const state = initialViewState({
+			view: { showQuadrants: false, groupByDomain: true, activeTab: 'active', manualOrder: true },
+		});
+		renderDashboard(root, {
+			tasks: [work, work2, home],
+			state,
+			hasRoot: true,
+			cardActions: { onDropTask: vi.fn() },
+		});
+		const cards = Array.from(root.querySelectorAll<HTMLElement>('.task-matrix-card'));
+		const workCard = cards.find((c) => c.getAttribute('data-id') === work.id)!;
+		const otherWork = cards.find((c) => c.getAttribute('data-id') === work2.id)!;
+		const homeCard = cards.find((c) => c.getAttribute('data-id') === home.id)!;
+		workCard.classList.add('task-matrix-card--dragging');
+
+		homeCard.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+		expect(root.querySelector('.task-matrix-drop-indicator--active')).toBeNull();
+
+		otherWork.dispatchEvent(new Event('dragover', { bubbles: true, cancelable: true }));
+		expect(root.querySelector('.task-matrix-drop-indicator--active')).not.toBeNull();
 	});
 });

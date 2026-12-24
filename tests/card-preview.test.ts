@@ -269,6 +269,43 @@ describe('T035: Ctrl/Cmd-предпросмотр (§5.4)', () => {
 		expect(popover?.querySelector('.task-matrix-preview-description')).toBeNull();
 	});
 
+	it('повторные Ctrl/Cmd-mousemove на карточке заметки дают один hover-link; mouseleave сбрасывает', async () => {
+		const app = createApp();
+		const trigger = vi.spyOn(app.workspace, 'trigger');
+		const task = makeTask({ id: 'note:Tasks/Work/A.md', filePath: 'Tasks/Work/A.md' });
+		const { view } = await openView(app, task);
+		const card = view.contentEl.querySelector<HTMLElement>('.task-matrix-card')!;
+
+		card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, ctrlKey: true }));
+		card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, ctrlKey: true }));
+		card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, metaKey: true }));
+		expect(trigger).toHaveBeenCalledTimes(1);
+
+		card.dispatchEvent(new MouseEvent('mouseleave', { bubbles: false }));
+		card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, ctrlKey: true }));
+		expect(trigger).toHaveBeenCalledTimes(2);
+	});
+
+	it('поповер пункта списка не пересоздаётся на каждый mousemove', async () => {
+		const app = createApp();
+		const task = makeTask({
+			id: 'list:Tasks/Work/A.md#tm-9',
+			source: 'list',
+			filePath: 'Tasks/Work/A.md',
+			displayTitle: 'Once',
+			description: 'desc',
+		});
+		const { view } = await openView(app, task);
+		const card = view.contentEl.querySelector<HTMLElement>('.task-matrix-card')!;
+
+		card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, ctrlKey: true }));
+		const first = document.querySelector('.task-matrix-preview-popover');
+		expect(first).not.toBeNull();
+		card.dispatchEvent(new MouseEvent('mousemove', { bubbles: true, ctrlKey: true }));
+		expect(document.querySelectorAll('.task-matrix-preview-popover')).toHaveLength(1);
+		expect(document.querySelector('.task-matrix-preview-popover')).toBe(first);
+	});
+
 	it('поповер закрывается при прокрутке и при перерисовке вида', async () => {
 		const app = createApp();
 		const task = makeTask({

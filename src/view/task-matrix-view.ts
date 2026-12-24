@@ -15,6 +15,7 @@ import { ItemView, MarkdownRenderer, Notice, TFile, getLanguage, type WorkspaceL
 import { TaskStore } from '../data/task-store.js';
 import type { Quadrant, Status, Task, TaskMatrixSettings } from '../model/types.js';
 import { today } from '../core/dates.js';
+import { defaultDomain, subdomainWeight } from '../core/domain.js';
 import { scoreTask } from '../core/scoring.js';
 import { writeNote } from '../data/write-note.js';
 import type { FileRef } from '../data/write-note.js';
@@ -786,11 +787,16 @@ export class TaskMatrixView extends ItemView {
 		const active = this.tasks.filter(
 			(candidate) => candidate.status === 'todo' || candidate.status === 'doing',
 		);
-		if (!this.state.showQuadrants) return active;
-		const sameQuadrant = active.filter((candidate) => candidate.quadrant === quadrant);
-		return this.state.groupByDomain
-			? sameQuadrant.filter((candidate) => candidate.domain === domainId)
-			: sameQuadrant;
+		// Видимая группа: квадрант — только в матрице; домен — при группировке
+		// по доменам в любом режиме; иначе весь плоский список (§5.17 п. 2–3).
+		let group = active;
+		if (this.state.showQuadrants) {
+			group = group.filter((candidate) => candidate.quadrant === quadrant);
+		}
+		if (this.state.groupByDomain) {
+			group = group.filter((candidate) => candidate.domain === domainId);
+		}
+		return group;
 	}
 
 	/** Включает ручной режим и сохраняет настройку (§5.6 п. 2). */
@@ -804,12 +810,14 @@ export class TaskMatrixView extends ItemView {
 
 	/**
 	 * Оценка задачи по формуле §7.5 для расчёта `boost`.
-	 * Веса домена/поддомена здесь не учитываются: в пределах группы они
-	 * постоянны и взаимно сокращаются при упорядочивании.
-	 * shortcut: cross-domain weights ignored in matrix-flat ordering, revisit
-	 * if domain weights become non-zero and ordering must respect them exactly.
+	 * Учитывает веса домена/поддомена: в плоском виде они влияют на порядок,
+	 * поэтому соседи назначения оцениваются так же, как в `task-store`.
 	 */
-	private scoreParts(task: Task): { baseValue: number; effortFactor: number; energyFactor: number } {
+	private scoreParts(
+		task: Task,
+		domainDefs?: Map<string, ReturnType<typeof defaultDomain>>,
+	): { baseValue: number; effortFactor: number; energyFactor: number } {
+		const domainDef = domainDefs?.get(task.domain) ?? defaultDomain(task.domain);
 		const { components } = scoreTask(
 			{
 				priority: task.priority,
@@ -817,8 +825,8 @@ export class TaskMatrixView extends ItemView {
 				effort: task.effort,
 				energy: task.energy,
 				boost: 0,
-				domainWeight: 0,
-				subdomainWeight: 0,
+				domainWeight: domainDef.weight,
+				subdomainWeight: subdomainWeight(domainDef, task.subdomain),
 				listWeight: task.listWeight,
 			},
 			this.settings,
@@ -854,9 +862,16 @@ export class TaskMatrixView extends ItemView {
 		below: Task | undefined,
 	): Promise<void> {
 		if (above === undefined && below === undefined) return;
+		const domainDefs = new Map(
+			collectDomains(this.app, this.settings).map((def) => [def.id, def]),
+		);
 		const scoreOf = (candidate: Task): number => {
-			const parts = this.scoreParts(candidate);
-			return parts.baseValue + (candidate.boost ?? 0);
+			const parts = this.scoreParts(candidate, domainDefs);
+			// Полная оценка (как в task-store): (base + boost) / effortFactor * energyFactor.
+			return (
+				((parts.baseValue + (candidate.boost ?? 0)) / parts.effortFactor) *
+				parts.energyFactor
+			);
 		};
 
 		let upper: { score: number } | null = null;
@@ -870,7 +885,7 @@ export class TaskMatrixView extends ItemView {
 			lower = { score: scoreOf(above) };
 		}
 
-		const parts = this.scoreParts(task);
+		const parts = this.scoreParts(task, domainDefs);
 		const result = calculateBoost({
 			task,
 			upper,
@@ -890,6 +905,8 @@ export class TaskMatrixView extends ItemView {
 		if (this.isFilterActive()) return;
 		const dragged = this.tasks.find((candidate) => candidate.id === draggedId);
 		if (dragged === undefined || dragged.id === target.id) return;
+		// При группировке по доменам перенос между доменами запрещён (§5.17 п. 2).
+		if (this.state.groupByDomain && dragged.domain !== target.domain) return;
 
 		this.enableManualMode();
 

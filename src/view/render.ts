@@ -12,7 +12,13 @@
 import type { Task } from '../model/types.js';
 import type { ViewState } from './state.js';
 import { isCompletedTab, isGroupedByDomain, isMatrix } from './state.js';
-import { renderTaskCard, type CardActions } from '../ui/task-card.js';
+import {
+	canDropOn,
+	hideDropGap,
+	renderTaskCard,
+	showDropGap,
+	type CardActions,
+} from '../ui/task-card.js';
 import { renderPanel, type PanelFilterOption, type PanelFilterOptions } from '../ui/panel.js';
 import { renderEmptyState, renderNoResultsState } from './empty-state.js';
 import {
@@ -130,16 +136,28 @@ function renderDropZone(
 		cls: `${PREFIX}-drop-zone`,
 		attr: { 'aria-hidden': 'true' },
 	});
+	const targetCard = (): HTMLElement | null =>
+		Array.from(container.querySelectorAll<HTMLElement>(`.${PREFIX}-card`)).find(
+			(card) => card.getAttribute('data-id') === target.id,
+		) ?? null;
 	zone.addEventListener('dragover', (event) => {
+		if (!canDropOn(zone)) return;
 		event.preventDefault();
+		const card = targetCard();
+		if (card) showDropGap(card, before);
 		zone.classList.add(`${PREFIX}-drop-zone--active`);
 	});
 	zone.addEventListener('dragleave', () => {
 		zone.classList.remove(`${PREFIX}-drop-zone--active`);
+		const card = targetCard();
+		if (card) hideDropGap(card);
 	});
 	zone.addEventListener('drop', (event) => {
+		if (!canDropOn(zone)) return;
 		event.preventDefault();
 		zone.classList.remove(`${PREFIX}-drop-zone--active`);
+		const card = targetCard();
+		if (card) hideDropGap(card);
 		const draggedId =
 			event.dataTransfer?.getData('application/x-task-matrix') ||
 			event.dataTransfer?.getData('text/plain');
@@ -175,7 +193,10 @@ function renderDomainBlock(
 	block.appendChild(title);
 	// Вложенный role="list" + присоединение к дереву до рендера: иначе
 	// closest('[role="list"]') в карточке не находит внешний список (T027-1).
-	const cards = createDiv({ cls: `${PREFIX}-domain-cards`, attr: { role: 'list' } });
+	const cards = createDiv({
+		cls: `${PREFIX}-domain-cards`,
+		attr: { role: 'list', 'data-drop-domain': domainId },
+	});
 	block.appendChild(cards);
 	container.appendChild(block);
 	renderCardSequence(cards, tasks, actions);

@@ -49,6 +49,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	flex-wrap: wrap;
 	align-items: center;
 	gap: 8px 10px;
+	margin-top: 12px;
 	padding: 8px 12px;
 	border-bottom: 1px solid var(--background-modifier-border);
 	background: var(--background-secondary);
@@ -785,12 +786,27 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	opacity: 0.5;
 }
 
-.task-matrix-card--drop-before {
-	border-top: 2px solid var(--interactive-accent);
+/* Позиция для линии-зазора DnD (§5.17 п. 1). */
+.task-matrix-list,
+.task-matrix-quadrant-cards,
+.task-matrix-domain-cards {
+	position: relative;
 }
 
-.task-matrix-card--drop-after {
-	border-bottom: 2px solid var(--interactive-accent);
+.task-matrix-drop-indicator {
+	position: absolute;
+	left: 0;
+	right: 0;
+	height: 2px;
+	border-radius: 1px;
+	background: var(--interactive-accent);
+	pointer-events: none;
+	opacity: 0;
+	z-index: 3;
+}
+
+.task-matrix-drop-indicator--active {
+	opacity: 1;
 }
 
 .task-matrix-menu-status {
@@ -840,9 +856,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 }
 
 .task-matrix-drop-zone--active {
-	height: 3px;
-	margin: 4px 0;
-	background: var(--interactive-accent);
+	background: transparent;
 }
 
 /* ------------------------------------------------------------------ */
@@ -1858,4 +1872,10 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	padding: 4px 6px;
 	font-size: var(--font-ui-smaller);
 	color: var(--text-muted);
+}
+
+/* Липкие заголовки без щели под верхом области прокрутки (§5.17 п. 5):
+   убираем padding-top скроллера вида (его роль берёт margin панели). */
+.view-content.task-matrix-view {
+	padding-top: 0;
 }
