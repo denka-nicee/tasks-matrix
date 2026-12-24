@@ -101,21 +101,40 @@ describe('matchesQuery (§5.1)', () => {
 describe('matchesFilter — приоритет/энергия/домен (§5.2.2)', () => {
 	it('сравнение по id', () => {
 		const task = makeTask({ priority: 'p1', energy: 'e2', domain: 'work' });
-		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: 'p1' })).toBe(true);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: 'p2' })).toBe(false);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: 'e2' })).toBe(true);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: 'e1' })).toBe(false);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: 'work' })).toBe(true);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: 'home' })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p2'] })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: ['e2'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: ['e1'] })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: ['work'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: ['home'] })).toBe(false);
 	});
 
 	it('у задачи без приоритета/энергии фильтр не совпадает', () => {
 		const task = makeTask({ priority: undefined, energy: undefined });
-		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: 'p1' })).toBe(false);
-		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: 'e1' })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1'] })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: ['e1'] })).toBe(false);
 	});
 
-	it('null — фильтр не активен', () => {
+	it('OR внутри поля: задача проходит по любому выбранному значению', () => {
+		const task = makeTask({ priority: 'p2', energy: 'e1', domain: 'home' });
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1', 'p2'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1', 'p3'] })).toBe(false);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, energy: ['e1', 'e2'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: ['work', 'home'] })).toBe(true);
+		expect(matchesFilter(task, { ...EMPTY_FILTER, domain: ['work'] })).toBe(false);
+	});
+
+	it('AND между полями: должны совпасть все выбранные поля', () => {
+		const task = makeTask({ priority: 'p1', energy: 'e2', domain: 'work' });
+		expect(
+			matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1'], energy: ['e1', 'e2'] }),
+		).toBe(true);
+		expect(
+			matchesFilter(task, { ...EMPTY_FILTER, priority: ['p1'], energy: ['e1'] }),
+		).toBe(false);
+	});
+
+	it('пустой массив — фильтр не активен', () => {
 		const task = makeTask({ priority: 'p1' });
 		expect(matchesFilter(task, EMPTY_FILTER)).toBe(true);
 	});
@@ -201,11 +220,11 @@ describe('фильтры и поиск комбинируются по «И» (�
 	const filter: FilterState = {
 		...EMPTY_FILTER,
 		query: 'отчёт',
-		priority: 'p1',
-		domain: 'work',
+		priority: ['p1'],
+		domain: ['work'],
 		dueFrom: '2026-12-15',
 		dueTo: '2026-12-31',
-		energy: 'e2',
+		energy: ['e2'],
 		effortMin: '15m',
 		effortMax: '1h',
 	};
@@ -247,12 +266,22 @@ describe('hasActiveFilters / countActiveFilters (§4)', () => {
 		const filter: FilterState = {
 			...EMPTY_FILTER,
 			query: 'отчёт',
-			priority: 'p1',
+			priority: ['p1'],
 			dueFrom: '2026-12-15',
 			effortMin: '15m',
 		};
 		expect(hasActiveFilters(filter)).toBe(true);
 		expect(countActiveFilters(filter)).toBe(4);
+	});
+
+	it('несколько значений в одном мультивыборе — одно условие (§5.15 п. 4)', () => {
+		const filter: FilterState = {
+			...EMPTY_FILTER,
+			priority: ['high', 'low'],
+			domain: ['work', 'home'],
+			energy: ['e1', 'e2', 'e3'],
+		};
+		expect(countActiveFilters(filter)).toBe(3);
 	});
 
 	it('whitespace-запрос не считается условием', () => {
@@ -263,11 +292,11 @@ describe('hasActiveFilters / countActiveFilters (§4)', () => {
 		expect(
 			countActiveFilters({
 				...EMPTY_FILTER,
-				priority: null,
-				domain: null,
+				priority: [],
+				domain: [],
 				dueFrom: null,
 				dueTo: null,
-				energy: null,
+				energy: [],
 				effortMin: '',
 				effortMax: '',
 			}),

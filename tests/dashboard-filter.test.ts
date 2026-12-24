@@ -161,7 +161,7 @@ describe('дашборд с фильтром (§5.3.1, §5.3.2)', () => {
 
 	it('фильтр по домену работает в списке с группировкой по доменам', () => {
 		const container = render({
-			filter: { ...EMPTY_FILTER, domain: 'Work' },
+			filter: { ...EMPTY_FILTER, domain: ['Work'] },
 			state: stateOf(false, true),
 		});
 		expect(container.querySelectorAll('.task-matrix-card')).toHaveLength(2);
@@ -182,7 +182,7 @@ describe('дашборд с фильтром (§5.3.1, §5.3.2)', () => {
 	});
 
 	it('значение вне словаря считается неактивным: список не пустеет', () => {
-		const container = render({ filter: { ...EMPTY_FILTER, priority: 'gone' } });
+		const container = render({ filter: { ...EMPTY_FILTER, priority: ['gone'] } });
 		expect(container.querySelectorAll('.task-matrix-card')).toHaveLength(3);
 		expect(container.querySelector('.task-matrix-tab[data-tab="active"]')?.textContent).toContain('· 3');
 		expect(container.querySelector('.task-matrix-filter-count')).toBeNull();

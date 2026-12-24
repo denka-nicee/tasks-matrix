@@ -167,18 +167,38 @@ export class TaskMatrixView extends ItemView {
 
 	/** Восстанавливает фокус в поиске/фильтре после перерисовки панели от ввода. */
 	private restoreFilterFocus(saved: {
-		kind: 'search' | 'select' | 'input';
+		kind: 'search' | 'input' | 'multi';
 		index: number;
 		start: number | null;
 		end: number | null;
+		/** Для мультиселекта: ключ фильтра и значение чекбокса (null — триггер). */
+		key?: string;
+		value?: string | null;
 	} | null): void {
 		if (!saved) return;
+		if (saved.kind === 'multi' && saved.key !== undefined) {
+			const multi = this.contentEl.querySelector<HTMLElement>(
+				`.task-matrix-filter-multi[data-filter-key="${saved.key}"]`,
+			);
+			if (!multi) return;
+			const trigger = multi.querySelector<HTMLButtonElement>(
+				'.task-matrix-filter-multi-trigger',
+			);
+			if (saved.value !== undefined && saved.value !== null) {
+				const checkbox = Array.from(
+					multi.querySelectorAll<HTMLInputElement>('.task-matrix-filter-checkbox'),
+				).find((input) => input.value === saved.value);
+				if (checkbox) {
+					if (trigger?.getAttribute('aria-expanded') === 'false') trigger.click();
+					checkbox.focus();
+					return;
+				}
+			}
+			trigger?.focus();
+			return;
+		}
 		const selector =
-			saved.kind === 'search'
-				? '.task-matrix-search-input'
-				: saved.kind === 'select'
-					? '.task-matrix-filter-select'
-					: '.task-matrix-filter-input';
+			saved.kind === 'search' ? '.task-matrix-search-input' : '.task-matrix-filter-input';
 		const target = this.contentEl.querySelectorAll<HTMLElement>(selector)[saved.index];
 		if (!target) return;
 		target.focus();
@@ -207,17 +227,42 @@ export class TaskMatrixView extends ItemView {
 		const doc = this.contentEl.ownerDocument;
 		const activeEl = doc?.activeElement;
 		let savedFocus: {
-			kind: 'search' | 'select' | 'input';
+			kind: 'search' | 'input' | 'multi';
 			index: number;
 			start: number | null;
 			end: number | null;
+			key?: string;
+			value?: string | null;
 		} | null = null;
 		if (activeEl instanceof HTMLInputElement && activeEl.classList.contains('task-matrix-search-input')) {
 			savedFocus = { kind: 'search', index: 0, start: activeEl.selectionStart, end: activeEl.selectionEnd };
-		} else if (activeEl instanceof HTMLSelectElement && activeEl.classList.contains('task-matrix-filter-select')) {
-			const selects = Array.from(this.contentEl.querySelectorAll('.task-matrix-filter-select'));
-			const index = selects.indexOf(activeEl);
-			if (index >= 0) savedFocus = { kind: 'select', index, start: null, end: null };
+		} else if (
+			activeEl instanceof HTMLInputElement &&
+			activeEl.classList.contains('task-matrix-filter-checkbox')
+		) {
+			const key = activeEl
+				.closest('.task-matrix-filter-multi')
+				?.getAttribute('data-filter-key');
+			if (key) {
+				savedFocus = {
+					kind: 'multi',
+					index: 0,
+					start: null,
+					end: null,
+					key,
+					value: activeEl.value,
+				};
+			}
+		} else if (
+			activeEl instanceof HTMLButtonElement &&
+			activeEl.classList.contains('task-matrix-filter-multi-trigger')
+		) {
+			const key = activeEl
+				.closest('.task-matrix-filter-multi')
+				?.getAttribute('data-filter-key');
+			if (key) {
+				savedFocus = { kind: 'multi', index: 0, start: null, end: null, key, value: null };
+			}
 		} else if (
 			activeEl instanceof HTMLInputElement &&
 			activeEl.classList.contains('task-matrix-filter-input')

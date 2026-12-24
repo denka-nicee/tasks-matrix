@@ -342,9 +342,9 @@ export function resolveEffectiveFilter(
 	filter: FilterState,
 	dicts: FilterDictionaries = {},
 ): FilterState {
-	const inDict = (list: PanelFilterOption[] | undefined, value: string | null): string | null => {
-		if (value === null || list === undefined) return value;
-		return list.some((option) => option.id === value) ? value : null;
+	const inDict = (list: PanelFilterOption[] | undefined, values: string[]): string[] => {
+		if (list === undefined) return values.slice();
+		return values.filter((value) => list.some((option) => option.id === value));
 	};
 	return {
 		...filter,

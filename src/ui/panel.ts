@@ -79,32 +79,142 @@ function appendFilterField(
 	return field;
 }
 
-function appendFilterSelect(
+/** Мультиселект с чекбоксами: раскрываемый список, триггер с выбранными/«Любой» (§5.15 п. 3). */
+function appendFilterMultiSelect(
 	parent: HTMLElement,
 	id: string,
+	key: string,
 	labelText: string,
 	options: PanelFilterOption[],
-	current: string | null,
-	onChange: (value: string | null) => void,
+	current: string[],
+	onChange: (values: string[]) => void,
 ): void {
 	const field = appendFilterField(parent, labelText, id);
-	const select = createEl('select', {
-		cls: `${PREFIX}-filter-select`,
-		attr: { id },
-	}) as HTMLSelectElement;
-	select.appendChild(
-		createEl('option', { attr: { value: '' }, text: t('panel.filter.any') }),
+	const multi = createDiv({
+		cls: `${PREFIX}-filter-multi`,
+		attr: { 'data-filter-key': key },
+	});
+	const listId = `${id}-list`;
+	const trigger = createEl('button', {
+		cls: `${PREFIX}-filter-multi-trigger`,
+		attr: {
+			id,
+			type: 'button',
+			'aria-expanded': 'false',
+			'aria-controls': listId,
+		},
+	}) as HTMLButtonElement;
+	const selectedLabels = current.map(
+		(value) => options.find((option) => option.id === value)?.label ?? value,
 	);
-	for (const option of options) {
-		select.appendChild(
-			createEl('option', { attr: { value: option.id }, text: option.label }),
+	const summary =
+		selectedLabels.length === 0 ? t('panel.filter.any') : selectedLabels.join(', ');
+	trigger.appendChild(createSpan({ cls: `${PREFIX}-filter-multi-value`, text: summary }));
+	if (selectedLabels.length > 1) {
+		trigger.appendChild(
+			createSpan({
+				cls: `${PREFIX}-filter-multi-count`,
+				text: String(selectedLabels.length),
+			}),
 		);
 	}
-	select.value = current ?? '';
-	select.addEventListener('change', () => {
-		onChange(select.value === '' ? null : select.value);
+	const chevron = createSpan({ cls: `${PREFIX}-filter-multi-chevron` });
+	setIcon(chevron, 'chevron-down');
+	trigger.appendChild(chevron);
+	trigger.setAttribute('title', summary);
+
+	const list = createDiv({
+		cls: `${PREFIX}-filter-multi-list`,
+		attr: { id: listId, role: 'group', 'aria-label': labelText },
 	});
-	field.appendChild(select);
+	list.hidden = true;
+	let selected = [...current];
+	for (const [index, option] of options.entries()) {
+		const optionId = `${id}-opt-${index}`;
+		const optionLabel = createEl('label', {
+			cls: `${PREFIX}-filter-option`,
+			attr: { for: optionId },
+		});
+		const checkbox = createEl('input', {
+			cls: `${PREFIX}-filter-checkbox`,
+			attr: {
+				id: optionId,
+				type: 'checkbox',
+				value: option.id,
+				'data-filter-key': key,
+			},
+		}) as HTMLInputElement;
+		checkbox.checked = selected.includes(option.id);
+		checkbox.addEventListener('change', () => {
+			selected = checkbox.checked
+				? [...selected.filter((value) => value !== option.id), option.id]
+				: selected.filter((value) => value !== option.id);
+			onChange(selected);
+		});
+		optionLabel.appendChild(checkbox);
+		optionLabel.appendChild(
+			createSpan({ cls: `${PREFIX}-filter-option-label`, text: option.label }),
+		);
+		list.appendChild(optionLabel);
+	}
+	if (options.length === 0) {
+		list.appendChild(
+			createSpan({
+				cls: `${PREFIX}-filter-option-empty`,
+				text: t('panel.filter.no-options'),
+			}),
+		);
+	}
+	multi.appendChild(trigger);
+	multi.appendChild(list);
+	field.appendChild(multi);
+
+	let open = false;
+	const doc = multi.ownerDocument;
+	let detachOutside: (() => void) | null = null;
+	const onOutside = (event: Event): void => {
+		const target = event.target as Node | null;
+		if (target !== null && multi.contains(target)) return;
+		setOpen(false);
+	};
+	const onDocKey = (event: Event): void => {
+		const ke = event as KeyboardEvent;
+		if (ke.key !== 'Escape' || !open) return;
+		ke.preventDefault();
+		ke.stopPropagation();
+		const hadFocus = multi.contains(doc.activeElement);
+		setOpen(false);
+		if (hadFocus) trigger.focus();
+	};
+	const setOpen = (next: boolean): void => {
+		open = next;
+		list.hidden = !open;
+		trigger.setAttribute('aria-expanded', String(open));
+		if (open && detachOutside === null) {
+			doc.addEventListener('pointerdown', onOutside, true);
+			doc.addEventListener('keydown', onDocKey, true);
+			detachOutside = () => {
+				doc.removeEventListener('pointerdown', onOutside, true);
+				doc.removeEventListener('keydown', onDocKey, true);
+			};
+		} else if (!open && detachOutside !== null) {
+			detachOutside();
+			detachOutside = null;
+		}
+	};
+	trigger.addEventListener('click', () => setOpen(!open));
+	trigger.addEventListener('keydown', (event: KeyboardEvent) => {
+		if (event.key !== 'Enter' && event.key !== ' ') return;
+		event.preventDefault();
+		setOpen(!open);
+	});
+	multi.addEventListener('keydown', (event: KeyboardEvent) => {
+		if (event.key !== 'Escape' || !open) return;
+		event.preventDefault();
+		event.stopPropagation();
+		setOpen(false);
+		trigger.focus();
+	});
 }
 
 /** Диапазон «от … до …»: даты срока или свободный формат трудозатрат (§5.8 п. 4–5). */
@@ -124,31 +234,38 @@ function appendFilterRange(
 		cls: `${PREFIX}-filter-range`,
 		attr: { role: 'group', 'aria-label': labelText },
 	});
-	const from = createEl('input', {
-		cls: `${PREFIX}-filter-input`,
-		attr: {
-			id: `${uid}-filter-${key}-from`,
-			type,
-			'aria-label': `${labelText}: ${t('panel.filter.from')}`,
-			placeholder: placeholder.from,
-		},
-	}) as HTMLInputElement;
-	const to = createEl('input', {
-		cls: `${PREFIX}-filter-input`,
-		attr: {
-			id: `${uid}-filter-${key}-to`,
-			type,
-			'aria-label': `${labelText}: ${t('panel.filter.to')}`,
-			placeholder: placeholder.to,
-		},
-	}) as HTMLInputElement;
-	from.value = values.from;
-	to.value = values.to;
-	const emit = (): void => onChange(from.value.trim(), to.value.trim());
-	from.addEventListener('change', emit);
-	to.addEventListener('change', emit);
-	group.appendChild(from);
-	group.appendChild(to);
+	const appendPart = (
+		which: 'from' | 'to',
+		value: string,
+		placeholderText: string,
+	): HTMLInputElement => {
+		const part = createDiv({ cls: `${PREFIX}-filter-range-part` });
+		const inputId = `${uid}-filter-${key}-${which}`;
+		const caption = which === 'from' ? t('panel.filter.from') : t('panel.filter.to');
+		part.appendChild(
+			createEl('label', {
+				cls: `${PREFIX}-filter-range-label`,
+				text: caption,
+				attr: { for: inputId },
+			}),
+		);
+		const input = createEl('input', {
+			cls: `${PREFIX}-filter-input`,
+			attr: {
+				id: inputId,
+				type,
+				'aria-label': `${labelText}: ${caption}`,
+				placeholder: placeholderText,
+			},
+		}) as HTMLInputElement;
+		input.value = value;
+		input.addEventListener('change', () => onChange(from.value.trim(), to.value.trim()));
+		part.appendChild(input);
+		group.appendChild(part);
+		return input;
+	};
+	const from = appendPart('from', values.from, placeholder.from);
+	const to = appendPart('to', values.to, placeholder.to);
 	field.appendChild(group);
 	parent.appendChild(field);
 }
@@ -231,21 +348,23 @@ export function renderPanel(
 			attr: { id: filtersId, hidden: '' },
 		});
 		(filtersRow as HTMLDivElement).hidden = !filtersOpen;
-		appendFilterSelect(
+		appendFilterMultiSelect(
 			filtersRow,
 			`${uid}-filter-priority`,
+			'priority',
 			t('panel.filter.priority'),
 			fo.priorities ?? [],
 			filter.priority,
-			(value) => onFilterChange({ priority: value }),
+			(values) => onFilterChange({ priority: values }),
 		);
-		appendFilterSelect(
+		appendFilterMultiSelect(
 			filtersRow,
 			`${uid}-filter-domain`,
+			'domain',
 			t('panel.filter.domain'),
 			fo.domains ?? [],
 			filter.domain,
-			(value) => onFilterChange({ domain: value }),
+			(values) => onFilterChange({ domain: values }),
 		);
 		appendFilterRange(
 			filtersRow,
@@ -262,13 +381,14 @@ export function renderPanel(
 				});
 			},
 		);
-		appendFilterSelect(
+		appendFilterMultiSelect(
 			filtersRow,
 			`${uid}-filter-energy`,
+			'energy',
 			t('panel.filter.energy'),
 			fo.energies ?? [],
 			filter.energy,
-			(value) => onFilterChange({ energy: value }),
+			(values) => onFilterChange({ energy: values }),
 		);
 		appendFilterRange(
 			filtersRow,
@@ -311,6 +431,24 @@ export function renderPanel(
 		});
 		searchWrap.appendChild(searchInput);
 
+		const reset = createEl('button', {
+			cls: `${PREFIX}-filter-reset`,
+			attr: { type: 'button', 'aria-label': t('panel.filter.reset') },
+			text: t('panel.filter.reset'),
+		}) as HTMLButtonElement;
+		reset.disabled = activeCount === 0;
+		reset.addEventListener('click', () => {
+			if (!reset.disabled) fo.onFilterReset?.();
+		});
+		// Сброс всегда виден при раскрытой строке фильтров (в строке фильтров);
+		// при свёрнутой — только когда есть активные условия (в строке поиска),
+		// при countActiveFilters=0 неактивен (§5.15 п. 2, UX T041).
+		const syncResetVisibility = (): void => {
+			const parent = filtersOpen ? filtersRow : activeCount > 0 ? searchWrap : null;
+			if (parent === null) reset.remove();
+			else if (reset.parentElement !== parent) parent.appendChild(reset);
+		};
+
 		const filtersToggle = createEl('button', {
 			cls: `${PREFIX}-filter-toggle`,
 			attr: {
@@ -336,19 +474,11 @@ export function renderPanel(
 			filtersOpen = !filtersOpen;
 			filtersToggle.setAttribute('aria-expanded', String(filtersOpen));
 			(filtersRow as HTMLDivElement).hidden = !filtersOpen;
+			syncResetVisibility();
 			fo.onFiltersToggle?.(filtersOpen);
 		});
 		searchWrap.appendChild(filtersToggle);
-
-		if (activeCount > 0) {
-			const reset = createEl('button', {
-				cls: `${PREFIX}-filter-reset`,
-				attr: { type: 'button', 'aria-label': t('panel.filter.reset') },
-				text: t('panel.filter.reset'),
-			});
-			reset.addEventListener('click', () => fo.onFilterReset?.());
-			searchWrap.appendChild(reset);
-		}
+		syncResetVisibility();
 		panel.appendChild(searchWrap);
 		// Строка фильтров и подсказка — последними: их появление не сдвигает
 		// и не перестраивает строку поиска и контролы (§5.8 п. 2, T039).

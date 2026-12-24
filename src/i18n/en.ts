@@ -111,6 +111,7 @@ export const en = {
 	'panel.search.placeholder': 'Search…',
 	'panel.filter.toggle': 'Filter',
 	'panel.filter.reset': 'Reset filters',
+	'panel.filter.no-options': 'No options',
 	'panel.filter.any': 'Any',
 	'panel.filter.from': 'from',
 	'panel.filter.to': 'to',

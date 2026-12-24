@@ -29,10 +29,10 @@ function renderWithFilter(filter: Partial<FilterState> = {}, dicts: Record<strin
 	return { root, onFilterChange, onFilterReset };
 }
 
-function selectBySuffix(root: HTMLElement, suffix: string): HTMLSelectElement {
-	return Array.from(root.querySelectorAll<HTMLSelectElement>('select')).find((s) =>
-		s.id.endsWith(suffix),
-	)!;
+function triggerBySuffix(root: HTMLElement, suffix: string): HTMLButtonElement {
+	return Array.from(
+		root.querySelectorAll<HTMLButtonElement>('.task-matrix-filter-multi-trigger'),
+	).find((s) => s.id.endsWith(suffix))!;
 }
 
 function inputBySuffix(root: HTMLElement, suffix: string): HTMLInputElement {
@@ -100,16 +100,24 @@ describe('T038: диапазоны срока и трудозатрат (§5.8 �
 });
 
 describe('T031 verify: пустые словари и пробельный запрос', () => {
-	it('без словарей priority/domain/energy — только «Любой», due/effort — диапазоны', () => {
+	it('без словарей priority/domain/energy — только «Любой» и пустые списки; due/effort — диапазоны', () => {
 		const { root } = renderWithFilter();
-		const selects = root.querySelectorAll<HTMLSelectElement>('.task-matrix-filter-select');
-		expect(selects).toHaveLength(3);
+		const triggers = root.querySelectorAll<HTMLButtonElement>(
+			'.task-matrix-filter-multi-trigger',
+		);
+		expect(triggers).toHaveLength(3);
 		for (const suffix of ['filter-priority', 'filter-domain', 'filter-energy']) {
-			expect(
-				Array.from(selectBySuffix(root, suffix).options).map((o) => o.textContent),
-			).toEqual(['Любой']);
+			expect(triggerBySuffix(root, suffix).textContent).toContain('Любой');
+			const multi = triggerBySuffix(root, suffix).closest('.task-matrix-filter-multi')!;
+			expect(multi.querySelectorAll('.task-matrix-filter-checkbox')).toHaveLength(0);
 		}
 		expect(root.querySelectorAll('.task-matrix-filter-input')).toHaveLength(4);
+		// Подписи «от»/«до» видны у обоих диапазонов.
+		expect(
+			Array.from(root.querySelectorAll('.task-matrix-filter-range-label')).map((l) =>
+				(l.textContent ?? '').trim(),
+			),
+		).toEqual(['от', 'до', 'от', 'до']);
 	});
 
 	it('запрос из одних пробелов не считается активным: нет бейджа, сброса и подсказки', () => {
@@ -122,7 +130,7 @@ describe('T031 verify: пустые словари и пробельный за�
 
 describe('T031 verify: кнопки и локаль en', () => {
 	it('кнопки «Фильтры» и сброса — type=button', () => {
-		const { root } = renderWithFilter({ priority: null, query: 'x' });
+		const { root } = renderWithFilter({ priority: [], query: 'x' });
 		expect(root.querySelector<HTMLButtonElement>('.task-matrix-filter-toggle')!.type).toBe('button');
 		expect(root.querySelector<HTMLButtonElement>('.task-matrix-filter-reset')!.type).toBe('button');
 	});
@@ -136,8 +144,8 @@ describe('T031 verify: кнопки и локаль en', () => {
 		expect(root.querySelector('.task-matrix-filter-hint')!.textContent).toContain(
 			'Manual order is unavailable',
 		);
-		const first = selectBySuffix(root, 'filter-priority').options[0];
-		expect(first!.textContent).toBe('Any');
+		const trigger = triggerBySuffix(root, 'filter-priority');
+		expect(trigger.querySelector('.task-matrix-filter-multi-value')?.textContent).toBe('Any');
 	});
 
 	it('compat: actions без полей фильтра не показывают строку поиска', () => {

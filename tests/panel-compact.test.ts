@@ -20,7 +20,7 @@ function renderWithFilter(active: boolean): HTMLElement {
 	const root = document.createElement('div');
 	document.body.appendChild(root);
 	renderPanel(root, STATE, {}, undefined, {
-		filter: active ? { ...EMPTY_FILTER, priority: 'high', query: 'x' } : { ...EMPTY_FILTER },
+		filter: active ? { ...EMPTY_FILTER, priority: ['high'], query: 'x' } : { ...EMPTY_FILTER },
 		priorities: [{ id: 'high', label: 'High' }],
 		energies: [],
 		domains: [],

@@ -15,11 +15,11 @@ export interface DueRange {
 
 export interface FilterState {
 	query: string;
-	priority: string | null;
-	domain: string | null;
+	priority: string[];
+	domain: string[];
 	dueFrom: string | null;
 	dueTo: string | null;
-	energy: string | null;
+	energy: string[];
 	/** Нижняя граница трудозатрат в свободном формате (`30m`, `1h`, `90`). */
 	effortMin: string;
 	/** Верхняя граница трудозатрат в свободном формате. */
@@ -28,11 +28,11 @@ export interface FilterState {
 
 export const EMPTY_FILTER: FilterState = {
 	query: '',
-	priority: null,
-	domain: null,
+	priority: [],
+	domain: [],
 	dueFrom: null,
 	dueTo: null,
-	energy: null,
+	energy: [],
 	effortMin: '',
 	effortMax: '',
 };
@@ -68,14 +68,20 @@ export function hasActiveFilters(filter: FilterState): boolean {
 	return countActiveFilters(filter) > 0;
 }
 
-/** Считает заданные условия: поиск + каждый непустой фильтр (§4, §5.8). */
+/** OR внутри поля: пустой массив — условие не задано (§5.15 п. 4). */
+function matchesMulti(value: string | undefined, selected: readonly string[]): boolean {
+	if (selected.length === 0) return true;
+	return value !== undefined && selected.includes(value);
+}
+
+/** Считает заданные условия: поиск + каждый непустой фильтр (§4, §5.8, §5.15). */
 export function countActiveFilters(filter: FilterState): number {
 	let count = 0;
 	if (isQueryActive(filter.query)) count += 1;
-	if (filter.priority !== null) count += 1;
-	if (filter.domain !== null) count += 1;
+	if (filter.priority.length > 0) count += 1;
+	if (filter.domain.length > 0) count += 1;
 	if (hasDueRange(filter)) count += 1;
-	if (filter.energy !== null) count += 1;
+	if (filter.energy.length > 0) count += 1;
 	if (hasEffortRange(filter)) count += 1;
 	return count;
 }
@@ -120,11 +126,11 @@ function matchesEffortRange(effort: string | undefined, minRaw: string, maxRaw: 
 	return true;
 }
 
-/** Все заданные фильтры по «И» (§5.2.5). Поиск сюда не входит. */
+/** Все заданные фильтры по «И»; внутри поля — «ИЛИ» (§5.2.5, §5.15 п. 4). Поиск сюда не входит. */
 export function matchesFilter(task: Task, filter: FilterState, _now?: Date): boolean {
-	if (filter.priority !== null && task.priority !== filter.priority) return false;
-	if (filter.domain !== null && task.domain !== filter.domain) return false;
-	if (filter.energy !== null && task.energy !== filter.energy) return false;
+	if (!matchesMulti(task.priority, filter.priority)) return false;
+	if (!matchesMulti(task.domain, filter.domain)) return false;
+	if (!matchesMulti(task.energy, filter.energy)) return false;
 	if (hasDueRange(filter) && !matchesDueRange(task.due, filter.dueFrom, filter.dueTo)) {
 		return false;
 	}

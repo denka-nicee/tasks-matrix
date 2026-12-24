@@ -111,6 +111,7 @@ export const ru = {
 	'panel.search.placeholder': 'Поиск…',
 	'panel.filter.toggle': 'Фильтр',
 	'panel.filter.reset': 'Сбросить фильтры',
+	'panel.filter.no-options': 'Нет доступных значений',
 	'panel.filter.any': 'Любой',
 	'panel.filter.from': 'от',
 	'panel.filter.to': 'до',
