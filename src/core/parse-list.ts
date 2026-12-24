@@ -44,7 +44,7 @@ export interface ListItem {
 	invalidParams?: string[];
 }
 
-type ListParam =
+export type ListParam =
 	| 'priority'
 	| 'due'
 	| 'effort'
@@ -57,7 +57,7 @@ type ListParam =
 	| 'id'
 	| 'depends-on';
 
-const PARAM_ALIASES: Record<ListParam, string[]> = {
+export const PARAM_ALIASES: Record<ListParam, string[]> = {
 	priority: ['Priority', '\u041f\u0440\u0438\u043e\u0440\u0438\u0442\u0435\u0442'],
 	due: ['Due', '\u0421\u0440\u043e\u043a'],
 	effort: ['Effort', '\u0422\u0440\u0443\u0434\u043e\u0437\u0430\u0442\u0440\u0430\u0442\u044b'],

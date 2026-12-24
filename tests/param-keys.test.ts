@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
 import { App } from 'obsidian';
 
 import {
-	SCORING_PARAM_KEYS,
+	PARAM_KEYS,
 	boldScoringParamKeys,
 	findParamKeyRange,
 } from '../src/editor/list-param-keys.js';
@@ -37,20 +37,43 @@ describe('T037: findParamKeyRange — ключи оценки (§5.12)', () => {
 		expect(findParamKeyRange(`  - ${RUS_ENERGY}: high`)).not.toBeNull();
 	});
 
-	it('остальные ключи и строки не выделяются', () => {
-		expect(findParamKeyRange('  - Id: tm-1')).toBeNull();
-		expect(findParamKeyRange('  - Subdomain: x')).toBeNull();
-		expect(findParamKeyRange('  - Description: text')).toBeNull();
-		expect(findParamKeyRange('  - Boost: 1.5')).toBeNull();
-		expect(findParamKeyRange('  - Completed: 2026-01-01')).toBeNull();
+	it('все ключи параметров списка (en/ru) — жирные, с двоеточием', () => {
+		const keys: Array<[string, number]> = [
+			['  - Id: tm-1', 4],
+			['  - Description: text', 4],
+			['  - Subdomain: x', 4],
+			['  - Boost: 1.5', 4],
+			['  - Completed: 2026-01-01', 4],
+			['  - Quadrant: q1', 4],
+			['  - Depends on: tm-2', 4],
+			['\t- Id:', 3],
+		];
+		for (const [line, from] of keys) {
+			const key = line.slice(from, line.indexOf(':') + 1);
+			expect(findParamKeyRange(line)).toEqual({ from, to: from + key.length });
+		}
+		expect(findParamKeyRange('  - Поддомен: x')).not.toBeNull();
+		expect(findParamKeyRange('  - Квадрант: q1')).not.toBeNull();
+		expect(findParamKeyRange('  - Завершено: 2026-01-01')).not.toBeNull();
+		expect(findParamKeyRange('  - Поправка: 1')).not.toBeNull();
+		expect(findParamKeyRange('  - Описание: x')).not.toBeNull();
+		expect(findParamKeyRange('  - Идентификатор: tm-1')).not.toBeNull();
+		expect(findParamKeyRange('  - Зависит от: tm-2')).not.toBeNull();
+	});
+
+	it('не параметр: неизвестный ключ, строка без маркера, чекбокс, без двоеточия', () => {
+		expect(findParamKeyRange('  - Foo: bar')).toBeNull();
 		expect(findParamKeyRange('- [ ] Priority: high')).toBeNull();
 		expect(findParamKeyRange('- Priority: high')).toBeNull();
 		expect(findParamKeyRange('  - Priority high')).toBeNull();
 		expect(findParamKeyRange('Priority: high')).toBeNull();
 	});
 
-	it('SCORING_PARAM_KEYS содержит ровно 8 ключей', () => {
-		expect([...SCORING_PARAM_KEYS]).toHaveLength(8);
+	it('PARAM_KEYS содержит все алиасы PARAM_ALIASES (22)', () => {
+		expect(PARAM_KEYS).toHaveLength(22);
+		expect(PARAM_KEYS).toContain('Id');
+		expect(PARAM_KEYS).toContain('Description');
+		expect(PARAM_KEYS).toContain('Depends on');
 	});
 });
 
@@ -91,8 +114,18 @@ describe('T037: boldScoringParamKeys — режим чтения', () => {
 		expect(p?.textContent).toBe('Priority: high');
 	});
 
-	it('Id/Description/Boost/Completed не выделяются', () => {
+	it('Id/Description/Boost/Completed тоже жирные; значение — нет', () => {
 		const ul = nestedList(['Id: tm-1', 'Description: x', 'Boost: 1', 'Completed: 2026-01-01']);
+		boldScoringParamKeys(ul, 'Tasks/Work/list.md', makeApp('list'));
+		const strongs = Array.from(ul.querySelectorAll('strong.task-matrix-param-key')).map(
+			(st) => st.textContent,
+		);
+		expect(strongs).toEqual(['Id:', 'Description:', 'Boost:', 'Completed:']);
+		expect(ul.querySelector('strong')?.textContent).not.toContain('tm-1');
+	});
+
+	it('неизвестный ключ не выделяется', () => {
+		const ul = nestedList(['Foo: bar']);
 		boldScoringParamKeys(ul, 'Tasks/Work/list.md', makeApp('list'));
 		expect(ul.querySelector('strong')).toBeNull();
 	});

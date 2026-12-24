@@ -39,11 +39,11 @@ describe('T037: findParamKeyRange — крайние случаи', () => {
 		expect(findParamKeyRange(`  - ${RUS_ENERGY}: `)).not.toBeNull();
 	});
 
-	it('подстрочные и похожие ключи не выделяются', () => {
+	it('подстрочные и похожие ключи не выделяются; известный Boost — выделяется', () => {
 		expect(findParamKeyRange('  - PriorityX: high')).toBeNull();
 		expect(findParamKeyRange('  - DueDate: 2026-01-01')).toBeNull();
 		expect(findParamKeyRange('  - priority: high')).toBeNull();
-		expect(findParamKeyRange('  - Boost: 1')).toBeNull();
+		expect(findParamKeyRange('  - Boost: 1')).toEqual({ from: 4, to: 10 });
 	});
 
 	it('ru-ключ Priority алиас не путает с английским', () => {
@@ -103,8 +103,8 @@ describe('T037: boldScoringParamKeys — крайние случаи', () => {
 		expect(values).toContain(`${RUS_DUE}: 20.12.2026`);
 	});
 
-	it('ключ вложенного пункта не в начале текста того же абзаца не выделяется', () => {
-		const ul = nestedList(['Description: Priority: high']);
+	it('ключ не в начале текстового узла не выделяется', () => {
+		const ul = nestedList(['Note: Priority: high']);
 		boldScoringParamKeys(ul, 'Tasks/Work/list.md', makeApp('list'));
 		expect(ul.querySelector('strong')).toBeNull();
 	});
@@ -126,7 +126,7 @@ describe('T037: boldScoringParamKeys — крайние случаи', () => {
 		const keys = Array.from(ul.querySelectorAll('strong.task-matrix-param-key')).map(
 			(el) => el.textContent,
 		);
-		expect(keys).toEqual(['Priority:', 'Due:']);
+		expect(keys).toEqual(['Priority:', 'Due:', 'Id:']);
 	});
 });
 

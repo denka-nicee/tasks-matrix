@@ -1,8 +1,10 @@
 /**
- * Жирные ключи параметров оценки в файле-списке (§5.12).
+ * Жирные ключи параметров списка (§5.12).
  *
  * Режим чтения — markdown post-processor (`boldScoringParamKeys`), редактор
  * и Live Preview — расширение CodeMirror 6 (`listParamKeysExtension`).
+ * Подсвечиваются все алиасы `PARAM_ALIASES` (Priority/Due/Effort/Energy/Id/
+ * Description/Subdomain/Boost/Completed/Quadrant/Depends on и ru-алиасы).
  * Только отображение: исходный markdown не меняется.
  */
 
@@ -17,19 +19,17 @@ import {
 import { editorInfoField } from 'obsidian';
 import type { App } from 'obsidian';
 
-/** Ключи, участвующие в оценке: Priority, Due, Effort, Energy и ru-алиасы. */
-export const SCORING_PARAM_KEYS = [
-	'Priority',
-	'Due',
-	'Effort',
-	'Energy',
-	'\u041f\u0440\u0438\u043e\u0440\u0438\u0442\u0435\u0442',
-	'\u0421\u0440\u043e\u043a',
-	'\u0422\u0440\u0443\u0434\u043e\u0437\u0430\u0442\u0440\u0430\u0442\u044b',
-	'\u042d\u043d\u0435\u0440\u0433\u0438\u044f',
-] as const;
+import { PARAM_ALIASES } from '../core/parse-list.js';
 
-const KEY_ALTERNATION = SCORING_PARAM_KEYS.join('|');
+/** Все ключи параметров списка (en + ru), длинные — первыми для regexp. */
+export const PARAM_KEYS: readonly string[] = Object.values(PARAM_ALIASES)
+	.flat()
+	.sort((a, b) => b.length - a.length);
+
+const escapeRegExp = (value: string): string =>
+	value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+const KEY_ALTERNATION = PARAM_KEYS.map(escapeRegExp).join('|');
 // Строка-параметр пункта списка: отступ, маркер `-`/`*`/`+`, ключ, двоеточие.
 const PARAM_KEY_RE = new RegExp(`^[ \\t]+[-*+][ \\t]+(${KEY_ALTERNATION}):`);
 // Режим чтения: маркер списка уже съеден рендерером, остаётся текст ключа.

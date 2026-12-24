@@ -178,6 +178,7 @@ export function defaultParamLines(_locale: 'ru' | 'en'): string[] {
 		'  - Due: ',
 		'  - Effort: ',
 		'  - Energy: ',
+		'  - Description: ',
 		'  - Id: ',
 	];
 }
