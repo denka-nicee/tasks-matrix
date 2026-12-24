@@ -148,9 +148,9 @@ function buildListItemBlock(data: TaskFormData): string {
 	lines.push(`  - Due: ${data.due || ''}`);
 	lines.push(`  - Effort: ${data.effort || ''}`);
 	lines.push(`  - Energy: ${data.energy || ''}`);
+	lines.push(`  - Description: ${data.description || ''}`);
 	lines.push(`  - Id: ${generateId()}`);
 	if (data.subdomain) lines.push(`  - Subdomain: ${data.subdomain}`);
-	if (data.description) lines.push(`  - Description: ${data.description}`);
 	return lines.join('\n');
 }
 
