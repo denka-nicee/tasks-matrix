@@ -20,6 +20,7 @@ import { editorInfoField } from 'obsidian';
 import type { App } from 'obsidian';
 
 import { PARAM_ALIASES } from '../core/parse-list.js';
+import { createEl, createFragment } from '../view/render.js';
 
 /** Все ключи параметров списка (en + ru), длинные — первыми для regexp. */
 export const PARAM_KEYS: readonly string[] = Object.values(PARAM_ALIASES)
@@ -128,17 +129,17 @@ function boldKeyInTextNode(node: Text): void {
 		const keyStart = match.index + (match[1] ?? '').length + (match[2] ?? '').length;
 		const keyEnd = match.index + match[0].length;
 		if (keyStart > last) pieces.push(text.slice(last, keyStart));
-		const doc = node.ownerDocument;
-		const strong = doc.createElement('strong');
-		strong.className = 'task-matrix-param-key';
-		strong.textContent = text.slice(keyStart, keyEnd);
+		const strong = createEl('strong', {
+			cls: 'task-matrix-param-key',
+			text: text.slice(keyStart, keyEnd),
+		});
 		pieces.push(strong);
 		last = keyEnd;
 		match = TEXT_KEY_RE.exec(text);
 	}
 	if (pieces.length === 0) return;
 	if (last < text.length) pieces.push(text.slice(last));
-	const fragment = node.ownerDocument.createDocumentFragment();
+	const fragment = createFragment();
 	for (const piece of pieces) {
 		fragment.appendChild(
 			typeof piece === 'string' ? node.ownerDocument.createTextNode(piece) : piece,

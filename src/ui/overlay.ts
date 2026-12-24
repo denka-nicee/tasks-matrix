@@ -203,6 +203,15 @@ export function openOverlay(content: HTMLElement, options: OverlayOptions = {}):
 
 	const panel = doc.createElementNS(XHTML, 'div');
 	panel.className = `${PREFIX}-modal`;
+	if (
+		content.classList.contains(`${PREFIX}-form`) ||
+		content.classList.contains(`${PREFIX}-edit-form`)
+	) {
+		panel.classList.add(`${PREFIX}-modal--form`);
+	}
+	if (content.classList.contains(`${PREFIX}-dictionary-modal`)) {
+		panel.classList.add(`${PREFIX}-modal--dictionary`);
+	}
 	panel.setAttribute('tabindex', '-1');
 	panel.appendChild(content);
 	overlay.appendChild(panel);

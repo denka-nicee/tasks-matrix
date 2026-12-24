@@ -22,7 +22,7 @@ vi.mock('obsidian', async (importOriginal) => {
 	return { ...actual, View, ItemView };
 });
 
-import { App, TFile, type WorkspaceLeaf } from 'obsidian';
+import { App, TFile, TFolder, type WorkspaceLeaf } from 'obsidian';
 
 import { TaskMatrixView } from '../src/view/task-matrix-view.js';
 import { TaskStore } from '../src/data/task-store.js';
@@ -100,6 +100,28 @@ function createApp(
 	}
 	(app.vault as unknown as { getAbstractFileByPath: (p: string) => unknown })
 		.getAbstractFileByPath = (p: string) => files.get(p) ?? null;
+	const TFolderCtor = TFolder as unknown as new (path: string) => TFolder;
+	const folderMap = new Map<string, TFolder>();
+	const folderPaths = new Set<string>();
+	for (const p of [...paths, ...Object.keys(domainFrontmatter)]) {
+		const segments = p.split('/');
+		for (let i = 1; i < segments.length; i++) folderPaths.add(segments.slice(0, i).join('/'));
+	}
+	for (const path of [...folderPaths].sort((a, b) => a.split('/').length - b.split('/').length)) {
+		const folder = new TFolderCtor(path);
+		folder.children = [];
+		folderMap.set(path, folder);
+		const parentPath = path.split('/').slice(0, -1).join('/');
+		folderMap.get(parentPath)?.children.push(folder);
+	}
+	for (const [p, file] of files) {
+		files.set(p, file);
+		const parentPath = p.split('/').slice(0, -1).join('/');
+		folderMap.get(parentPath)?.children.push(file);
+	}
+	const getAbstract = app.vault.getAbstractFileByPath.bind(app.vault);
+	(app.vault as unknown as { getAbstractFileByPath: (p: string) => unknown })
+		.getAbstractFileByPath = (p: string) => folderMap.get(p) ?? getAbstract(p);
 	(app.vault as unknown as { allLoadedFiles: TFile[] }).allLoadedFiles = Array.from(
 		files.values(),
 	);

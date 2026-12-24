@@ -307,7 +307,7 @@ describe('T041: ширины окон в styles.css (§5.16)', () => {
 		).toBe(true);
 		expect(
 			blockHas(
-				String.raw`\.task-matrix-modal:has\(> \.task-matrix-form\),\s*\.task-matrix-modal:has\(> \.task-matrix-edit-form\)`,
+				String.raw`\.task-matrix-modal--form`,
 				/width:\s*min\(640px,\s*100%\)/,
 			),
 		).toBe(true);
@@ -323,7 +323,7 @@ describe('T041: ширины окон в styles.css (§5.16)', () => {
 		).toBe(true);
 		expect(
 			blockHas(
-				String.raw`\.task-matrix-modal:has\(> \.task-matrix-dictionary-modal\)`,
+				String.raw`\.task-matrix-modal--dictionary`,
 				/width:\s*min\(520px,\s*100%\)/,
 			),
 		).toBe(true);

@@ -24,6 +24,37 @@ export function normalizeTasksRoot(tasksRoot: string): string {
 	return tasksRoot.replace(/^\/+|\/+$/g, '');
 }
 
+/** Папка корня задач (только чтение поддерева, без перечисления всего вольта). */
+function tasksRootFolder(app: App, settings: TaskMatrixSettings): TFolder | null {
+	const root = normalizeTasksRoot(settings.tasksRoot);
+	if (root !== '') {
+		const entry = app.vault.getAbstractFileByPath(root);
+		return entry instanceof TFolder ? entry : null;
+	}
+	const vault = app.vault as unknown as { getRoot?: () => TFolder };
+	return typeof vault.getRoot === 'function' ? vault.getRoot() : null;
+}
+
+/** Обходит папки внутри корня задач (только его поддерево). */
+function walkFolders(folder: TFolder, visit: (child: TFolder) => void): void {
+	for (const child of folder.children) {
+		if (!(child instanceof TFolder)) continue;
+		visit(child);
+		walkFolders(child, visit);
+	}
+}
+
+/** Обходит markdown-файлы внутри корня задач. */
+function walkMarkdownFiles(folder: TFolder, visit: (file: TFile) => void): void {
+	for (const child of folder.children) {
+		if (child instanceof TFolder) {
+			walkMarkdownFiles(child, visit);
+		} else if (child instanceof TFile && child.extension === 'md') {
+			visit(child);
+		}
+	}
+}
+
 /** Путь относительно корня задач или `null`, если файл вне корня. */
 export function relativeToTasksRoot(path: string, root: string): string | null {
 	if (!root) return path;
@@ -50,17 +81,15 @@ export function collectSubdomains(
 	domainId: string,
 ): SubdomainChoice[] {
 	const root = normalizeTasksRoot(settings.tasksRoot);
+	const domainFolder = app.vault.getAbstractFileByPath(root ? `${root}/${domainId}` : domainId);
 	const byId = new Map<string, SubdomainChoice>();
 
-	for (const entry of app.vault.getAllLoadedFiles()) {
-		if (!(entry instanceof TFolder)) continue;
-		const relative = relativeToTasksRoot(entry.path, root);
-		if (relative === null) continue;
-		const segments = relative.split('/');
-		if (segments.length < 2 || segments[0] !== domainId) continue;
-		const id = segments.slice(1).join('/');
-		if (!id) continue;
-		byId.set(id, { id, label: subdomainLabel(id), weight: 0 });
+	if (domainFolder instanceof TFolder) {
+		walkFolders(domainFolder, (entry) => {
+			const id = entry.path.slice(domainFolder.path.length + 1);
+			if (!id) return;
+			byId.set(id, { id, label: subdomainLabel(id), weight: 0 });
+		});
 	}
 
 	const cache = app.metadataCache.getCache(domainFilePath(settings, domainId));
@@ -85,16 +114,15 @@ export function collectSubdomains(
 export function collectDomains(app: App, settings: TaskMatrixSettings): DomainDef[] {
 	const root = normalizeTasksRoot(settings.tasksRoot);
 	const domains = new Map<string, DomainDef>();
-	for (const file of app.vault.getAllLoadedFiles()) {
-		if (!(file instanceof TFile) || file.extension !== 'md') continue;
-		const relative = relativeToTasksRoot(file.path, root);
-		if (relative === null) continue;
-		const segments = relative.split('/');
-		const domainId = segments[0];
-		if (segments.length < 2 || !domainId) continue;
-		if (domains.has(domainId)) continue;
-		const cache = app.metadataCache.getCache(`${root}/${domainId}/${DOMAIN_FILE}`);
-		domains.set(domainId, parseDomainFrontmatter(cache?.frontmatter ?? {}, domainId));
+	const rootFolder = tasksRootFolder(app, settings);
+	if (rootFolder !== null) {
+		for (const child of rootFolder.children) {
+			if (!(child instanceof TFolder)) continue;
+			const domainId = child.path.slice(root ? root.length + 1 : 0);
+			if (!domainId || domainId.includes('/')) continue;
+			const cache = app.metadataCache.getCache(domainFilePath(settings, domainId));
+			domains.set(domainId, parseDomainFrontmatter(cache?.frontmatter ?? {}, domainId));
+		}
 	}
 	if (!domains.has('inbox')) domains.set('inbox', defaultDomain('inbox'));
 	return [...domains.values()];
@@ -102,14 +130,13 @@ export function collectDomains(app: App, settings: TaskMatrixSettings): DomainDe
 
 /** Файлы-списки (`type: list`) внутри корня задач. */
 export function collectListFiles(app: App, settings: TaskMatrixSettings): string[] {
-	const root = normalizeTasksRoot(settings.tasksRoot);
 	const result: string[] = [];
-	for (const file of app.vault.getAllLoadedFiles()) {
-		if (!(file instanceof TFile) || file.extension !== 'md') continue;
-		if (root && relativeToTasksRoot(file.path, root) === null) continue;
+	const rootFolder = tasksRootFolder(app, settings);
+	if (rootFolder === null) return result;
+	walkMarkdownFiles(rootFolder, (file) => {
 		const cache = app.metadataCache.getCache(file.path);
 		if (cache?.frontmatter?.type === 'list') result.push(file.path);
-	}
+	});
 	return result;
 }
 

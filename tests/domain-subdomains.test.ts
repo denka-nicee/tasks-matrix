@@ -16,12 +16,44 @@ const makeFolder = (path: string): TFolder =>
 const makeFile = (path: string): TFile =>
 	new (TFile as unknown as new (path: string) => TFile)(path);
 
+const TFolderCtor = TFolder as unknown as new (path: string) => TFolder;
+
 function settingsWithRoot(tasksRoot: string): TaskMatrixSettings {
 	return { ...DEFAULT_SETTINGS, tasksRoot };
 }
 
 function setLoadedFiles(app: App, entries: Array<TFile | TFolder>): void {
-	(app.vault as unknown as { allLoadedFiles: Array<TFile | TFolder> }).allLoadedFiles = entries;
+	const vault = app.vault as unknown as {
+		allLoadedFiles: Array<TFile | TFolder>;
+		abstractFileByPath: Map<string, TFile | TFolder>;
+	};
+	vault.allLoadedFiles = entries;
+	const map = vault.abstractFileByPath;
+	const folders = entries.filter((entry): entry is TFolder => entry instanceof TFolder);
+	const files = entries.filter((entry): entry is TFile => entry instanceof TFile);
+	const paths = new Set<string>(folders.map((folder) => folder.path));
+	for (const path of [...folders.map((folder) => folder.path), ...files.map((file) => file.path)]) {
+		const segments = path.split('/');
+		for (let i = 1; i < segments.length; i++) paths.add(segments.slice(0, i).join('/'));
+	}
+	const byPath = new Map<string, TFolder>();
+	for (const path of [...paths].sort((a, b) => a.split('/').length - b.split('/').length)) {
+		const folder = new TFolderCtor(path);
+		folder.children = [];
+		byPath.set(path, folder);
+		map.set(path, folder);
+	}
+	for (const [path, folder] of byPath) {
+		const parentPath = path.split('/').slice(0, -1).join('/');
+		const parent = byPath.get(parentPath);
+		if (parent) parent.children.push(folder);
+	}
+	for (const file of files) {
+		map.set(file.path, file);
+		const parentPath = file.path.split('/').slice(0, -1).join('/');
+		const parent = byPath.get(parentPath);
+		if (parent) parent.children.push(file);
+	}
 }
 
 function setFrontmatter(
