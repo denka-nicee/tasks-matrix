@@ -69,7 +69,7 @@ describe('TaskMatrixSettingTab — defaults (§6.3, §7.14)', () => {
 		expect(tab.getControlValue('scoring.missing')).toBeUndefined();
 	});
 
-	it('builds declarative definitions: groups, dictionary lists and domains page', () => {
+	it('builds declarative definitions: groups, dictionary lists and guide page', () => {
 		const { tab } = createHarness();
 		const definitions = tab.getSettingDefinitions();
 
@@ -80,6 +80,7 @@ describe('TaskMatrixSettingTab — defaults (§6.3, §7.14)', () => {
 			t('settings.section.general'),
 			t('settings.section.scoring'),
 			t('settings.section.reset'),
+			t('settings.section.support'),
 		]);
 
 		const lists = definitions.filter(
@@ -110,11 +111,35 @@ describe('TaskMatrixSettingTab — defaults (§6.3, §7.14)', () => {
 			resetGroup?.items?.some((item) => item.name === t('settings.dictionary.reset-all')),
 		).toBe(true);
 
-		// Домены задаются папками и `_domain.md`, страницы в настройках нет.
-		const page = definitions.find(
+		// Домены задаются папками и `_domain.md`; в настройках есть только страница «Справка».
+		const pages = definitions.filter(
 			(definition) => (definition as { type?: string }).type === 'page',
 		);
-		expect(page).toBeUndefined();
+		expect(pages.map((page) => (page as { name?: string }).name)).toEqual([
+			t('settings.section.guide'),
+		]);
+	});
+
+	it('includes the in-settings guide and the Donation Alerts support link', () => {
+		const { tab } = createHarness();
+		const definitions = tab.getSettingDefinitions();
+
+		const guide = definitions.find(
+			(definition) => (definition as { type?: string }).type === 'page',
+		) as { items?: Array<{ name: string; desc?: string }> } | undefined;
+		expect(guide?.items?.length).toBe(12);
+		for (const row of guide?.items ?? []) {
+			expect(row.name).not.toBe('');
+			expect(row.desc ?? '').not.toBe('');
+		}
+
+		const support = definitions.find(
+			(definition) =>
+				(definition as { heading?: string }).heading === t('settings.section.support'),
+		) as { items?: Array<{ desc?: string; render?: unknown }> } | undefined;
+		const supportRow = support?.items?.[0];
+		expect(supportRow?.desc).toContain('dalink.to/denka_nicee');
+		expect(supportRow?.render).toBeTypeOf('function');
 	});
 });
 

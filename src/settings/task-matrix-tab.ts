@@ -29,7 +29,7 @@ import type {
 	Task,
 	TaskMatrixSettings,
 } from '../model/types.js';
-import { t } from '../i18n/index.js';
+import { t, type I18nKey } from '../i18n/index.js';
 import { openOverlay } from '../ui/overlay.js';
 import { openDictionaryEntryModal } from '../ui/dictionary-modal.js';
 import { createDiv, createEl, createSpan } from '../view/render.js';
@@ -50,6 +50,7 @@ import {
 } from './settings-page.js';
 
 const PREFIX = 'task-matrix';
+const SUPPORT_URL = 'https://dalink.to/denka_nicee';
 
 export type DictionaryKind = 'priorities' | 'energies';
 export type DictionaryEntry = PriorityDef | EnergyDef;
@@ -186,7 +187,63 @@ export class TaskMatrixSettingTab extends PluginSettingTab {
 				heading: t('settings.section.reset'),
 				items: [this.resetAllAction()],
 			},
+			{
+				type: 'page',
+				name: t('settings.section.guide'),
+				desc: t('settings.guide.page-desc'),
+				items: this.guideRows(),
+			},
+			{
+				type: 'group',
+				heading: t('settings.section.support'),
+				cls: 'task-matrix-support-group',
+				items: [
+					{
+						name: t('settings.support.name'),
+						desc: t('settings.support.desc'),
+						render: (setting: Setting) => {
+							setting.setClass('task-matrix-support-row');
+							setting.addButton((button) => {
+								button.setButtonText(t('settings.support.button'));
+								button.setCta();
+								button.onClick(() => {
+									window.open(SUPPORT_URL, '_blank', 'noopener');
+								});
+							});
+						},
+					},
+				],
+			},
 		];
+	}
+
+	/** Строки справки в настройках: все правила без перехода в другой файл. */
+	private guideRows(): Array<{
+		name: string;
+		desc: string;
+		render: (setting: Setting) => void;
+	}> {
+		const ids = [
+			'tasks',
+			'domains',
+			'quadrants',
+			'fields',
+			'note',
+			'list',
+			'scoring',
+			'search',
+			'order',
+			'complete',
+			'commands',
+			'limits',
+		] as const;
+		return ids.map((id) => ({
+			name: t(`settings.guide.${id}.name` as I18nKey),
+			desc: t(`settings.guide.${id}.desc` as I18nKey),
+			render: (setting: Setting) => {
+				setting.setClass('task-matrix-guide-row');
+			},
+		}));
 	}
 
 	getControlValue(key: string): unknown {

@@ -86,6 +86,51 @@ export const en = {
 	'settings.dictionary.reassign-manual': 'Reassign manually',
 	'settings.dictionary.reassign-confirm': 'Apply',
 
+	// Settings guide and support
+	'settings.section.guide': 'Guide',
+	'settings.section.support': 'Support',
+	'settings.guide.page-desc': 'Tasks, domains, quadrants, formats, ordering, filters, commands',
+	'settings.guide.tasks.name': 'Tasks and folders',
+	'settings.guide.tasks.desc':
+		'Tasks are Markdown notes and top-level list items inside the tasks root. Files outside it, `_` files and list files themselves are not tasks.',
+	'settings.guide.domains.name': 'Domains and subdomains',
+	'settings.guide.domains.desc':
+		'First-level folder = domain; nested folders = subdomain path. Root files = inbox. `_domain.md` holds label, weight, icon, subdomains, defaults and is created automatically. To add a domain, create a folder.',
+	'settings.guide.quadrants.name': 'Quadrants',
+	'settings.guide.quadrants.desc':
+		'Do now = important + urgent; Schedule = important only; Delegate = urgent only; Eliminate = neither. Important = priority high or medium. Urgent = due within 3 days by default or overdue. Pin a quadrant via the card menu ⋯ → Quadrant.',
+	'settings.guide.fields.name': 'Priority, energy and effort',
+	'settings.guide.fields.desc':
+		'Priority and energy come from the Priority and Energy dictionaries in settings. Effort is free-form: 90m, 2h, 1.5h, 1h30m, 45 (minutes), 1:30, 2 h; values convert to hours.',
+	'settings.guide.note.name': 'Task note format',
+	'settings.guide.note.desc':
+		'Frontmatter: type: task, priority, due (YYYY-MM-DD or DD.MM.YYYY), effort, energy, status (todo/doing/done/canceled), completed, quadrant (q1–q4), boost, subdomain, link, description. New notes get the template automatically.',
+	'settings.guide.list.name': 'List file format',
+	'settings.guide.list.desc':
+		'type: list; each top-level checkbox is a task: [ ] todo, [/] doing, [x] done, [-] canceled. Indented params: Priority, Due, Effort, Energy, Subdomain, Quadrant, Completed, Boost, Description, Id, Depends on (Russian keys too). Values use English ids; new items get English keys and an Id.',
+	'settings.guide.scoring.name': 'How ordering works',
+	'settings.guide.scoring.desc':
+		'Score = (priorityWeight × priority points + urgencyWeight × urgency points + domain/subdomain/list weights + boost) / effort factor × energy factor. Urgency 0…20 by days to due within the horizon (overdue = 20). Ties: due date, position, title.',
+	'settings.guide.search.name': 'Search and filters',
+	'settings.guide.search.desc':
+		'Search: every word (AND) as a substring in title and description, ignoring case and yo/ye variants. Filters: priority, domain, energy (OR inside), due range, effort range (inclusive); AND between. Manual order is off while active; filters live only in the open dashboard.',
+	'settings.guide.order.name': 'Manual order',
+	'settings.guide.order.desc':
+		'Drag a card (desktop) or use Move up / Move down in the card menu. Auto ignores boosts without deleting them; Manual restores them; Reset clears all. By domain: drag stays inside the task\'s domain.',
+	'settings.guide.complete.name': 'Completing tasks',
+	'settings.guide.complete.desc':
+		'The card checkbox writes the completed date; a toast offers Undo for 6 seconds. Completed tasks move to the Completed tab; unchecking clears the date.',
+	'settings.guide.commands.name': 'Commands',
+	'settings.guide.commands.desc':
+		'Open dashboard, Open completed, Add task, Insert list item, Open guide, Make task, Insert properties, Open field reference. Enter at the end of a list item creates the next item with parameters.',
+	'settings.guide.limits.name': 'Limitations',
+	'settings.guide.limits.desc':
+		'depends_on / Depends on is reserved and not implemented. Drag works only on desktop; use Move up / Move down on mobile. UI language follows Obsidian.',
+	'settings.support.name': 'Donation Alerts',
+	'settings.support.desc':
+		'The plugin is free and works offline. Support development: dalink.to/denka_nicee',
+	'settings.support.button': 'Donate',
+
 	// Notices (§7.13)
 	'notice.saved': 'Saved',
 	'notice.conflict': 'File "{name}" changed externally; changes discarded.',

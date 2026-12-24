@@ -2,9 +2,10 @@
 	"id": "task-matrix-eisenhower",
 	"name": "Auto Eisenhower Matrix",
 	"minAppVersion": "1.13.0",
-	"description": "Auto-Eisenhower matrix and auto-sorted task lists from your Markdown notes.",
+	"description": "Turn Markdown notes into an auto-sorted Eisenhower matrix and task lists.",
 	"author": "denka-nicee",
 	"authorUrl": "https://github.com/denka-nicee",
+	"fundingUrl": "https://dalink.to/denka_nicee",
 	"isDesktopOnly": false,
-	"version": "1.4.1"
+	"version": "1.4.2"
 }
