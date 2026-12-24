@@ -151,3 +151,30 @@ export function addDictionaryEntry(
 	list.push(entry);
 	return true;
 }
+
+/**
+ * Сортирует записи словаря по весу (§5.14 п. 2): приоритеты — `score` по
+ * убыванию; энергии — `value` по `direction` (`preferHigh` — убывание,
+ * `preferLow` — возрастание). Равные веса сортируются по `id`.
+ */
+export function sortDictionaryEntries(
+	list: PriorityDef[],
+	direction?: 'preferHigh' | 'preferLow',
+): PriorityDef[];
+export function sortDictionaryEntries(
+	list: EnergyDef[],
+	direction?: 'preferHigh' | 'preferLow',
+): EnergyDef[];
+export function sortDictionaryEntries(
+	list: Array<PriorityDef | EnergyDef>,
+	direction: 'preferHigh' | 'preferLow' = 'preferHigh',
+): Array<PriorityDef | EnergyDef> {
+	const weightOf = (entry: PriorityDef | EnergyDef): number =>
+		'score' in entry ? entry.score : entry.value;
+	const sign = direction === 'preferLow' ? 1 : -1;
+	return [...list].sort((a, b) => {
+		const diff = sign * (weightOf(a) - weightOf(b));
+		if (diff !== 0) return diff;
+		return a.id.localeCompare(b.id);
+	});
+}

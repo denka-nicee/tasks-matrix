@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Независимые проверки T032 (тестировщик): пробелы поверх dashboard-filter.test.ts —
  * переключение вкладки/режима в виде, повторное открытие, completedRenderer,
  * значения вне словаря по каждому словарю, гарды move/dropTask без записи.
@@ -29,9 +29,11 @@ import { EMPTY_FILTER } from '../src/view/filter.js';
 import { initialViewState } from '../src/view/state.js';
 import { DEFAULT_SETTINGS } from '../src/model/defaults.js';
 import { setLocale, t } from '../src/i18n/index.js';
+import { setMockLanguage } from './mocks/obsidian.js';
 import type { Task, TaskMatrixSettings } from '../src/model/types.js';
 
 setLocale('ru');
+setMockLanguage('ru');
 
 const baseTask = (overrides: Partial<Task>): Task => ({
 	id: 'note:Tasks/A.md',

@@ -30,9 +30,11 @@ import { EMPTY_FILTER, type FilterState } from '../src/view/filter.js';
 import { initialViewState, type ViewState } from '../src/view/state.js';
 import { DEFAULT_SETTINGS } from '../src/model/defaults.js';
 import { setLocale } from '../src/i18n/index.js';
+import { setMockLanguage } from './mocks/obsidian.js';
 import type { Task, TaskMatrixSettings } from '../src/model/types.js';
 
 setLocale('ru');
+setMockLanguage('ru');
 
 const baseTask = (overrides: Partial<Task>): Task => ({
 	id: 'note:Tasks/A.md',

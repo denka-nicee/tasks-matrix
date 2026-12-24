@@ -127,7 +127,8 @@ describe('диалог словаря настроек (T024)', () => {
 
 		expect(document.querySelector('.task-matrix-overlay')).toBeNull();
 		expect(plugin.settings.priorities).toHaveLength(before + 1);
-		expect(plugin.settings.priorities.at(-1)).toEqual({
+		// Автосортировка по весу: 30 — первая запись (§5.14 п. 2).
+		expect(plugin.settings.priorities[0]).toEqual({
 			id: 'critical',
 			score: 30,
 			label: 'Critical',

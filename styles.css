@@ -1220,6 +1220,11 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 		height: 44px;
 		flex-basis: 44px;
 	}
+
+	.task-matrix-settings-reset-button {
+		min-height: 44px;
+		padding: 0 16px;
+	}
 }
 
 /* ------------------------------------------------------------------ */
@@ -1615,4 +1620,80 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 
 .task-matrix-dictionary-reassign-select {
 	max-width: 50%;
+}
+
+/* ------------------------------------------------------------------ */
+/* Настройки: словари и сброс (§5.14)                                 */
+/* ------------------------------------------------------------------ */
+
+/* Строка записи словаря — только два поля, без левой подписи/сводки. */
+.task-matrix-dictionary-row .setting-item-info {
+	display: none;
+}
+
+.task-matrix-dictionary-row .setting-item-control {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+}
+
+.task-matrix-dictionary-row input[type='text'],
+.task-matrix-dictionary-row input[type='number'] {
+	min-width: 0;
+	flex: 1 1 140px;
+}
+
+.task-matrix-dictionary-weight-label {
+	font-size: var(--font-ui-smaller);
+	color: var(--text-muted);
+	white-space: nowrap;
+}
+
+.task-matrix-dictionary-row input::placeholder {
+	color: var(--text-muted);
+	opacity: 1;
+}
+
+/* Единая вторичная кнопка «Сбросить» / «Сбросить всё» (§5.14 п. 3). */
+.task-matrix-settings-reset-button {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-height: 28px;
+	padding: 0 12px;
+	font-size: var(--font-ui-smaller);
+	line-height: 1.2;
+	color: var(--text-normal);
+	background: transparent;
+	border: 1px solid var(--background-modifier-border-hover);
+	border-radius: 8px;
+	cursor: pointer;
+}
+
+.task-matrix-settings-reset-button:hover {
+	background: var(--background-modifier-hover);
+}
+
+.task-matrix-settings-reset-button:focus-visible {
+	outline: 2px solid var(--interactive-accent);
+	outline-offset: 2px;
+}
+
+/* Кнопки подтверждения сброса: перебиваем стили кнопок окна настроек Obsidian. */
+.task-matrix-dictionary-reset .task-matrix-modal-cancel {
+	color: var(--text-normal);
+	background: var(--background-secondary);
+	border: 1px solid var(--background-modifier-border);
+}
+
+.task-matrix-dictionary-reset .task-matrix-modal-submit {
+	color: var(--text-on-accent);
+	background: var(--interactive-accent);
+	border: 1px solid var(--interactive-accent);
+}
+
+.task-matrix-dictionary-reset .task-matrix-modal-submit:hover {
+	background: var(--interactive-accent-hover);
 }

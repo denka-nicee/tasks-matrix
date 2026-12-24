@@ -60,7 +60,6 @@ describe('TaskMatrixSettingTab — defaults (§6.3, §7.14)', () => {
 		const { tab } = createHarness();
 
 		expect(tab.getControlValue('tasksRoot')).toBe('Tasks');
-		expect(tab.getControlValue('locale')).toBe('auto');
 		expect(tab.getControlValue('defaultFormat')).toBe('note');
 		expect(tab.getControlValue('defaultListFile')).toBeNull();
 		expect(tab.getControlValue('urgentWithinDays')).toBe(3);
@@ -80,6 +79,7 @@ describe('TaskMatrixSettingTab — defaults (§6.3, §7.14)', () => {
 		expect(groups.map((group) => (group as { heading?: string }).heading)).toEqual([
 			t('settings.section.general'),
 			t('settings.section.scoring'),
+			t('settings.section.reset'),
 		]);
 
 		const lists = definitions.filter(
@@ -94,8 +94,21 @@ describe('TaskMatrixSettingTab — defaults (§6.3, §7.14)', () => {
 			expect(items.length).toBeGreaterThan(0);
 			expect((list as { addItem?: unknown }).addItem).toBeDefined();
 			expect((list as { onDelete?: unknown }).onDelete).toBeDefined();
-			expect((list as { onReorder?: unknown }).onReorder).toBeDefined();
+			// Ручная сортировка убрана: порядок автоматический по весу (§5.14 п. 2).
+			expect((list as { onReorder?: unknown }).onReorder).toBeUndefined();
 		}
+
+		// Выбора языка в настройках нет: язык следует за Obsidian (§5.14 п. 5).
+		const texts = JSON.stringify(definitions);
+		expect(texts).not.toContain('"key":"locale"');
+
+		// Есть общая строка «Сбросить всё» в отдельной группе «Сброс» (§5.14 п. 4).
+		const resetGroup = groups.find(
+			(group) => (group as { heading?: string }).heading === t('settings.section.reset'),
+		) as { items?: Array<{ name?: string }> } | undefined;
+		expect(
+			resetGroup?.items?.some((item) => item.name === t('settings.dictionary.reset-all')),
+		).toBe(true);
 
 		// Домены задаются папками и `_domain.md`, страницы в настройках нет.
 		const page = definitions.find(
@@ -115,13 +128,11 @@ describe('TaskMatrixSettingTab — persistence (§6.3, §7.14)', () => {
 		await tab.setControlValue('tasksRoot', 'Work');
 		await tab.setControlValue('scoring.effortExponent', 0.5);
 		await tab.setControlValue('scoring.energyStrength', 0.75);
-		await tab.setControlValue('locale', 'ru');
 
 		expect(plugin.settings.tasksRoot).toBe('Work');
 		expect(plugin.settings.scoring.effortExponent).toBe(0.5);
 		expect(plugin.settings.scoring.energyStrength).toBe(0.75);
-		expect(plugin.settings.locale).toBe('ru');
-		expect(saves).toHaveLength(4);
+		expect(saves).toHaveLength(3);
 		expect(saves.at(-1)).toBe(plugin.settings);
 	});
 
@@ -150,7 +161,7 @@ describe('TaskMatrixSettingTab — dictionaries (§7.14)', () => {
 	beforeEach(() => setLocale('en'));
 	afterEach(() => setLocale('en'));
 
-	it('adds, edits, reorders and deletes entries, persisting each change', async () => {
+	it('adds, edits and deletes entries with auto-sort by weight, persisting each change', async () => {
 		const { tab, plugin, saves } = createHarness();
 		const priorityCount = plugin.settings.priorities.length;
 
@@ -161,46 +172,48 @@ describe('TaskMatrixSettingTab — dictionaries (§7.14)', () => {
 		};
 		await tab.addEntry('priorities', critical);
 		expect(plugin.settings.priorities).toHaveLength(priorityCount + 1);
-		expect(plugin.settings.priorities.at(-1)).toEqual(critical);
+		// Автосортировка: вес 30 — первый (§5.14 п. 2).
+		expect(plugin.settings.priorities[0]).toEqual(critical);
 
-		await tab.updateEntry('priorities', priorityCount, {
+		await tab.updateEntry('priorities', 0, {
 			label: 'Urgent',
 			value: 40,
 		});
-		expect(plugin.settings.priorities.at(-1)).toMatchObject({
+		expect(plugin.settings.priorities[0]).toMatchObject({
+			id: 'critical',
 			label: 'Urgent',
 			score: 40,
 		});
 
-		await tab.updateEntry('priorities', priorityCount, { label: '' });
-		expect(plugin.settings.priorities.at(-1)).toEqual({
+		await tab.updateEntry('priorities', 0, { label: '' });
+		expect(plugin.settings.priorities[0]).toEqual({
 			id: 'critical',
 			score: 40,
 			label: undefined,
 		});
-
-		await tab.reorderEntry('priorities', 0, 1);
-		expect(plugin.settings.priorities[1]?.id).toBe(
-			DEFAULT_SETTINGS.priorities[0]?.id,
-		);
 
 		await tab.deleteEntry('priorities', 0);
 		expect(plugin.settings.priorities[0]?.id).toBe(DEFAULT_SETTINGS.priorities[0]?.id);
 
 		const peak: DictionaryEntry = { id: 'peak', value: 0.75, label: 'Peak' };
 		await tab.addEntry('energies', peak);
-		expect(plugin.settings.energies.at(-1)).toEqual(peak);
+		// preferHigh: энергии по убыванию веса — peak между high(1) и medium(0.5).
+		expect(plugin.settings.energies.map((entry) => entry.id)).toEqual([
+			'high',
+			'peak',
+			'medium',
+			'low',
+		]);
 
-		expect(saves).toHaveLength(6);
+		expect(saves).toHaveLength(5);
 		expect(saves.at(-1)).toBe(plugin.settings);
 	});
 
-	it('ignores out-of-range mutations and no-op reorders', async () => {
+	it('ignores out-of-range mutations', async () => {
 		const { tab, plugin, saves } = createHarness();
 
 		await tab.deleteEntry('priorities', 999);
 		await tab.updateEntry('priorities', -1, { value: 1 });
-		await tab.reorderEntry('priorities', 0, 0);
 
 		expect(plugin.settings.priorities).toEqual(DEFAULT_SETTINGS.priorities);
 		expect(saves).toHaveLength(0);
@@ -213,7 +226,106 @@ describe('TaskMatrixSettingTab — dictionaries (§7.14)', () => {
 		await tab.updateEntry('energies', 0, { value: 0.25 });
 
 		expect(plugin.settings.priorities[0]?.score).toBe(21);
-		expect(plugin.settings.energies[0]?.value).toBe(0.25);
+		expect(plugin.settings.energies.find((entry) => entry.id === 'low')?.value).toBe(
+			0.25,
+		);
+	});
+
+	it('sorts priorities descending and energies by energyDirection', async () => {
+		const { tab, plugin } = createHarness({
+			...structuredClone(DEFAULT_SETTINGS),
+			priorities: [
+				{ id: 'low', score: 1 },
+				{ id: 'high', score: 10 },
+				{ id: 'mid', score: 5 },
+			],
+			energies: [
+				{ id: 'a', value: 0.1 },
+				{ id: 'b', value: 0.9 },
+			],
+		});
+
+		tab.getSettingDefinitions();
+		expect(plugin.settings.priorities.map((entry) => entry.id)).toEqual([
+			'high',
+			'mid',
+			'low',
+		]);
+		expect(plugin.settings.energies.map((entry) => entry.id)).toEqual(['b', 'a']);
+
+		await tab.setControlValue('scoring.energyDirection', 'preferLow');
+		expect(plugin.settings.energies.map((entry) => entry.id)).toEqual(['a', 'b']);
+	});
+
+	it('resetAll restores DEFAULT_SETTINGS, keeps schemaVersion and persists', async () => {
+		const { app, tab, plugin, saves } = createHarness();
+		const refresh = addDashboardLeaf(app);
+		plugin.settings.tasksRoot = 'Work';
+		(plugin.settings as { schemaVersion: number }).schemaVersion = 7;
+		plugin.settings.priorities = [{ id: 'custom', score: 3 }];
+		plugin.settings.scoring.priorityWeight = 5;
+
+		await tab.resetAll();
+
+		expect(plugin.settings.tasksRoot).toBe(DEFAULT_SETTINGS.tasksRoot);
+		expect(plugin.settings.scoring.priorityWeight).toBe(1);
+		expect(plugin.settings.schemaVersion).toBe(7);
+		expect(plugin.settings.priorities.map((entry) => entry.id)).toEqual([
+			'high',
+			'medium',
+			'low',
+		]);
+		expect(saves).toHaveLength(1);
+		expect(refresh).toHaveBeenCalledTimes(1);
+	});
+
+	it('dictionary row renders only name and weight fields, no summary', () => {
+		const { tab } = createHarness();
+		const list = tab
+			.getSettingDefinitions()
+			.find(
+				(definition) =>
+					(definition as { type?: string }).type === 'list' &&
+					(definition as { heading?: string }).heading === t('card.meta.priority'),
+			) as { items: Array<{ name: string; desc?: unknown; render?: (s: unknown) => void }> };
+		const row = list.items[0]!;
+		expect(row.desc).toBeUndefined();
+		const inputs: HTMLInputElement[] = [];
+		const classes: string[] = [];
+		const controlEl = document.createElement('div');
+		const fakeSetting = {
+			setClass: (cls: string) => {
+				classes.push(cls);
+			},
+			controlEl,
+			addText: (cb: (text: unknown) => void) => {
+				const input = document.createElement('input');
+				inputs.push(input);
+				cb({
+					inputEl: input,
+					setValue: (value: string) => {
+						input.value = value;
+					},
+					setPlaceholder: (value: string) => {
+						input.placeholder = value;
+					},
+					onChange: () => undefined,
+				});
+			},
+		};
+		row.render?.(fakeSetting);
+
+		expect(classes).toContain('task-matrix-dictionary-row');
+		expect(inputs).toHaveLength(2);
+		// Дефолтная запись показывает локализованное имя, а не пустое поле (UX T040).
+		expect(inputs[0]?.value).toBe(t('value.priority.high'));
+		expect(inputs[1]?.type).toBe('number');
+		expect(inputs[1]?.step).toBe('any');
+		expect(inputs.every((input) => (input.getAttribute('aria-label') ?? '') !== '')).toBe(
+			true,
+		);
+		const label = controlEl.querySelector('.task-matrix-dictionary-weight-label');
+		expect(label?.textContent).toBe(t('settings.dictionary.weight'));
 	});
 
 	it('rejects adding an entry whose id is already used', async () => {

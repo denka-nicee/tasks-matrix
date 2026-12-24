@@ -90,7 +90,18 @@ describe('T024 verify: словарь настроек', () => {
 		(doc.querySelector('.task-matrix-modal-submit') as HTMLElement).click();
 
 		expect(doc.querySelector('.task-matrix-overlay')).toBeNull();
-		expect(plugin.settings.priorities.at(-1)).toEqual({ id: 'high2', score: 10, label: 'High2' });
+		expect(plugin.settings.priorities.find((entry) => entry.id === 'high2')).toEqual({
+			id: 'high2',
+			score: 10,
+			label: 'High2',
+		});
+		// Автосортировка: high 20 → medium 12 → high2 10 → low 5.
+		expect(plugin.settings.priorities.map((entry) => entry.id)).toEqual([
+			'high',
+			'medium',
+			'high2',
+			'low',
+		]);
 	});
 
 	it('поп-аут: Escape в документе настроек закрывает диалог', () => {
@@ -199,7 +210,8 @@ describe('T024 verify: словарь настроек', () => {
 		(document.querySelector('.task-matrix-modal-submit') as HTMLElement).click();
 
 		expect(plugin.settings.energies).toHaveLength(beforeEnergies + 1);
-		expect(plugin.settings.energies.at(-1)).toEqual({ id: 'focus', value: 5, label: 'Focus' });
+		// preferHigh: энергия 5 — первая запись.
+		expect(plugin.settings.energies[0]).toEqual({ id: 'focus', value: 5, label: 'Focus' });
 	});
 
 	it('activeWindowDocument: без activeDocument диалог в главном документе', () => {

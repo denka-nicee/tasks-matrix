@@ -164,15 +164,24 @@ describe('T034: удаление записи словаря в настройк
 			priorities: [{ id: 'custom', score: 3 }],
 		});
 
-		const action = tab
+		const definition = tab
 			.getSettingDefinitions()
 			.find(
-				(definition) =>
-					(definition as { name?: string }).name ===
+				(entry) =>
+					(entry as { name?: string }).name ===
 					`${t('settings.dictionary.reset')}: ${t('card.meta.priority')}`,
-			) as { action: (el: HTMLElement, index: number) => void } | undefined;
-		expect(action).toBeDefined();
-		action?.action(document.createElement('div'), 0);
+			) as { render?: (setting: unknown) => void } | undefined;
+		expect(definition?.render).toBeDefined();
+		const controlEl = document.createElement('div');
+		definition?.render?.({
+			setClass: () => undefined,
+			controlEl,
+			addText: () => undefined,
+		});
+		(controlEl.querySelector('button') as HTMLButtonElement).click();
+		// Подтверждение сброса (UX T040): без него настройки не меняются.
+		expect(plugin.settings.priorities).toEqual([{ id: 'custom', score: 3 }]);
+		(document.querySelector('.task-matrix-modal-submit') as HTMLButtonElement).click();
 		await wait();
 
 		expect(plugin.settings.priorities).toEqual([...DEFAULT_PRIORITIES]);

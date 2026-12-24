@@ -9,11 +9,11 @@
  */
 
 import type { App, Plugin } from 'obsidian';
-import { Notice } from 'obsidian';
+import { getLanguage } from 'obsidian';
 
 import type { TaskMatrixSettings } from '../model/types.js';
 import { saveSettings } from '../data/settings.js';
-import { resolveLocale, setLocale, t } from '../i18n/index.js';
+import { resolveLocale, setLocale } from '../i18n/index.js';
 
 /** View type of the dashboard (`TaskMatrixView.getViewType`, §6.5). */
 const DASHBOARD_VIEW_TYPE = 'task-matrix-view';
@@ -68,22 +68,20 @@ export function writeSettingValue(
 			: value;
 }
 
-/** Последняя применённая локаль — чтобы сообщать только о реальной смене (§7.11). */
-let appliedLocale: 'en' | 'ru' | undefined;
+/** Re-applies the locale from Obsidian `getLanguage()` (§5.14 п. 5). */
+export function applyLocale(_settings: TaskMatrixSettings): void {
+	// `settings.locale` is kept for back-compat only; the UI language always
+	// follows Obsidian's `getLanguage()` (§5.14 п. 5).
+	setLocale(resolveLocale(() => detectedLanguage()));
+}
 
-/** Re-applies the locale from settings (`setLocale`/`resolveLocale`, §7.11). */
-export function applyLocale(settings: TaskMatrixSettings): void {
-	const language =
-		typeof navigator !== 'undefined' && navigator.language
-			? navigator.language
-			: 'en';
-	const next = resolveLocale(() => language, settings.locale);
-	setLocale(next);
-	if (appliedLocale !== undefined && appliedLocale !== next) {
-		// Имена команд обновятся только после перезапуска Obsidian (§7.11).
-		new Notice(t('notice.language-changed'));
-	}
-	appliedLocale = next;
+/** Язык интерфейса по Obsidian: `getLanguage()`, fallback `navigator.language`. */
+export function detectedLanguage(): string {
+	const obsidianLanguage = getLanguage();
+	if (obsidianLanguage) return obsidianLanguage;
+	return typeof navigator !== 'undefined' && navigator.language
+		? navigator.language
+		: 'en';
 }
 
 /**

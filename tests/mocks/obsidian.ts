@@ -228,6 +228,17 @@ export class Plugin extends Component {
 /** Заглушка StateField CodeMirror для редакторских расширений. */
 export const editorInfoField: unknown = null;
 
+/** Mock of `obsidian.getLanguage()`, controllable by tests (§5.14 п. 5). */
+let mockLanguage = 'en';
+
+export function setMockLanguage(language: string): void {
+	mockLanguage = language;
+}
+
+export function getLanguage(): string {
+	return mockLanguage;
+}
+
 export class MetadataCache extends Component {
 	resolvedLinks: Record<string, Record<string, number>> = {};
 	unresolvedLinks: Record<string, Record<string, number>> = {};

@@ -52,7 +52,7 @@ export function openDictionaryEntryModal(options: DictionaryModalOptions): void 
 
 	const labelInput = field(t('settings.dictionary.label'), 'text', 'label');
 	const valueInput = field(
-		t(kind === 'priority' ? 'settings.dictionary.score' : 'settings.dictionary.value'),
+		t(kind === 'priority' ? 'settings.dictionary.weight' : 'settings.dictionary.value'),
 		'number',
 		'value',
 	);

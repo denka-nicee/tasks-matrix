@@ -10,7 +10,7 @@
  * - меню доступно с клавиатуры, по правому клику и long-press (мобильные).
  */
 
-import { ItemView, MarkdownRenderer, Notice, TFile, type WorkspaceLeaf } from 'obsidian';
+import { ItemView, MarkdownRenderer, Notice, TFile, getLanguage, type WorkspaceLeaf } from 'obsidian';
 
 import { TaskStore } from '../data/task-store.js';
 import type { Quadrant, Status, Task, TaskMatrixSettings } from '../model/types.js';
@@ -45,15 +45,12 @@ import { setLocale, t, type I18nKey } from '../i18n/index.js';
 
 const XHTML = 'http://www.w3.org/1999/xhtml';
 
-/** Язык интерфейса по настройкам (§7.11). */
-function resolveViewLocale(locale: 'auto' | 'en' | 'ru'): 'en' | 'ru' {
-	if (locale === 'en') return 'en';
-	if (locale === 'ru') return 'ru';
-	return typeof navigator !== 'undefined' && navigator.language
-		? navigator.language.toLowerCase().startsWith('ru')
-			? 'ru'
-			: 'en'
-		: 'en';
+/** Язык интерфейса по Obsidian `getLanguage()` (fallback navigator.language, §5.14 п. 5). */
+function resolveViewLocale(): 'en' | 'ru' {
+	const language = getLanguage();
+	const detected =
+		language || (typeof navigator !== 'undefined' && navigator.language) || 'en';
+	return detected.toLowerCase().startsWith('ru') ? 'ru' : 'en';
 }
 
 export class TaskMatrixView extends ItemView {
@@ -109,7 +106,7 @@ export class TaskMatrixView extends ItemView {
 
 	protected async onOpen(): Promise<void> {
 		this.filter = { ...EMPTY_FILTER };
-		setLocale(resolveViewLocale(this.settings.locale));
+		setLocale(resolveViewLocale());
 		this.contentEl.classList.add('task-matrix-view');
 		await this.render();
 		this.unsubscribe = this.store.onUpdate(() => this.refresh());

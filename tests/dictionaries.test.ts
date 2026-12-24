@@ -5,6 +5,7 @@ import {
 	DEFAULT_ENERGIES,
 	DEFAULT_PRIORITIES,
 	nearestEntry,
+	sortDictionaryEntries,
 } from '../src/settings/dictionaries.js';
 import { DEFAULT_SETTINGS } from '../src/model/defaults.js';
 import type { EnergyDef, PriorityDef } from '../src/model/types.js';
@@ -116,5 +117,46 @@ describe('nearestEntry (§4.2)', () => {
 	it('работает с score и value; пустой список → undefined', () => {
 		expect(nearestEntry([{ value: 2 }, { value: 4 }], 3.2)?.value).toBe(4);
 		expect(nearestEntry([], 10)).toBeUndefined();
+	});
+});
+
+describe('sortDictionaryEntries (§5.14 п. 2)', () => {
+	it('приоритеты по score убыв., равные — по id', () => {
+		const sorted = sortDictionaryEntries(
+			[
+				{ id: 'low', score: 5 },
+				{ id: 'z', score: 10 },
+				{ id: 'a', score: 10 },
+			],
+			'preferHigh',
+		);
+		expect(sorted.map((entry) => entry.id)).toEqual(['a', 'z', 'low']);
+	});
+
+	it('энергии: preferHigh — убыв., preferLow — возр.', () => {
+		const energies: EnergyDef[] = [
+			{ id: 'mid', value: 0.5 },
+			{ id: 'high', value: 1 },
+			{ id: 'low', value: 0 },
+		];
+		expect(sortDictionaryEntries(energies, 'preferHigh').map((entry) => entry.id)).toEqual([
+			'high',
+			'mid',
+			'low',
+		]);
+		expect(sortDictionaryEntries(energies, 'preferLow').map((entry) => entry.id)).toEqual([
+			'low',
+			'mid',
+			'high',
+		]);
+	});
+
+	it('не мутирует исходный массив', () => {
+		const input: PriorityDef[] = [
+			{ id: 'low', score: 1 },
+			{ id: 'high', score: 2 },
+		];
+		sortDictionaryEntries(input, 'preferHigh');
+		expect(input.map((entry) => entry.id)).toEqual(['low', 'high']);
 	});
 });
