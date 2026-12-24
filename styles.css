@@ -382,6 +382,7 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	font-weight: 600;
 	color: var(--text-normal);
 	background: var(--background-secondary);
+	border-bottom: 1px solid var(--background-modifier-border);
 }
 
 .task-matrix-quadrant-hint {
@@ -443,12 +444,13 @@ Scoped to plugin classes only; do not override Obsidian core styles.
 	font-weight: 600;
 	color: var(--text-faint);
 	background: var(--background-primary);
+	border-bottom: 1px solid var(--background-modifier-border);
 	box-sizing: border-box;
 }
 
 /* В матрице заголовок домена липнет под заголовком квадранта (§5.11). */
 .task-matrix-quadrant .task-matrix-domain-title {
-	top: 30px;
+	top: 31px;
 	background: var(--background-secondary);
 }
 
