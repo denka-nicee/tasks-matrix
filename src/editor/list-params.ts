@@ -7,7 +7,7 @@ import { generateId } from '../core/ids.js';
 
 export type ParamLocale = 'ru' | 'en';
 
-const EN_KEYS = ['Priority', 'Due', 'Effort', 'Energy'];
+const EN_KEYS = ['Priority', 'Due', 'Effort', 'Energy', 'Description'];
 
 /** Detect language from existing param keys in the file, else fallback. */
 export function detectParamLocale(text: string, fallback: ParamLocale): ParamLocale {

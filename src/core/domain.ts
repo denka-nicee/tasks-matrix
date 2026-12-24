@@ -3,7 +3,7 @@
  * Чистые функции над путями и frontmatter `_domain.md`; не импортируют `obsidian`.
  *
  * - Домен = первый сегмент пути относительно корня; файлы в корне → `inbox`.
- * - Поддомен по пути = второй сегмент (глубже не углубляемся).
+ * - Поддомен по пути = весь путь папок внутри домена (`repair/cost`).
  * - `_domain.md` задаёт `label`, `icon`, `weight`, `subdomains[]`, `defaults`;
    отсутствие файла — домен с дефолтами.
  * - Неизвестный поддомен — вес 0.
@@ -11,6 +11,12 @@
  */
 
 import type { DomainDef, SubdomainDef } from '../model/types.js';
+
+export interface SubdomainChoice {
+	id: string;     // путь относительно папки домена, сегменты через '/'
+	label: string;  // подпись для селекта: сегменты через ' / '
+	weight: number; // вес из _domain.md, иначе 0
+}
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -47,6 +53,12 @@ function parseSubdomains(value: unknown): SubdomainDef[] {
 
 	const result: SubdomainDef[] = [];
 	for (const entry of value) {
+		if (typeof entry === 'string') {
+			const id = asNonEmptyString(entry);
+			if (id === undefined) continue;
+			result.push({ id, label: id, weight: 0 });
+			continue;
+		}
 		if (!isPlainObject(entry)) continue;
 		const id = asNonEmptyString(entry.id);
 		if (id === undefined) continue;
@@ -76,12 +88,12 @@ export function domainIdOfPath(relativePath: string): string {
 	return first !== undefined ? first : 'inbox';
 }
 
-/** Поддомен по пути: второй сегмент, иначе `undefined`. */
+/** Поддомен по пути: весь путь папок внутри домена (`repair/cost`), иначе `undefined`. */
 export function subdomainIdOfPath(
 	relativePath: string,
 ): string | undefined {
 	const folders = relativePath.split('/').slice(0, -1);
-	return folders.length >= 2 ? folders[1] : undefined;
+	return folders.length >= 2 ? folders.slice(1).join('/') : undefined;
 }
 
 /**

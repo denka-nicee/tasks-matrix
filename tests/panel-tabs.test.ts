@@ -165,7 +165,6 @@ describe('панель — граничные случаи (независима
 			const panel = renderPanel(root, state({ manualOrder }));
 			const classes = Array.from(panel.children).map((el) => el.className);
 			expect(classes).toEqual([
-				'task-matrix-panel-toggle',
 				'task-matrix-segmented',
 				'task-matrix-segmented',
 				'task-matrix-segmented',
@@ -178,33 +177,11 @@ describe('панель — граничные случаи (независима
 	});
 });
 
-describe('панель — кнопка-иконка фильтра (сворачиваемые фильтры)', () => {
-	it('по умолчанию свёрнута: aria-expanded="false", иконка filter, без класса expanded', () => {
+describe('панель — компактный фильтр без большой кнопки (§5.8)', () => {
+	it('большой panel-toggle и класса expanded нет; панель без фильтров прежняя', () => {
 		const root = mount();
 		const panel = renderPanel(root, state());
-
-		const toggle = panel.querySelector('.task-matrix-panel-toggle')!;
-		expect(toggle.tagName).toBe('BUTTON');
-		expect(toggle.getAttribute('aria-expanded')).toBe('false');
-		expect(toggle.getAttribute('aria-label')).toBe('Filters');
-		expect(toggle.querySelector('svg')?.getAttribute('data-icon')).toBe('filter');
+		expect(panel.querySelector('.task-matrix-panel-toggle')).toBeNull();
 		expect(panel.classList.contains('task-matrix-panel--expanded')).toBe(false);
-	});
-
-	it('развёрнутая панель помечена классом и aria-expanded="true"', () => {
-		const root = mount();
-		const panel = renderPanel(root, state(), {}, undefined, undefined, true);
-
-		expect(panel.classList.contains('task-matrix-panel--expanded')).toBe(true);
-		expect(panel.querySelector('.task-matrix-panel-toggle')?.getAttribute('aria-expanded')).toBe('true');
-	});
-
-	it('клик по кнопке вызывает onTogglePanel', () => {
-		const root = mount();
-		const onTogglePanel = vi.fn();
-		renderPanel(root, state(), { onTogglePanel });
-
-		(root.querySelector('.task-matrix-panel-toggle') as HTMLButtonElement).click();
-		expect(onTogglePanel).toHaveBeenCalledTimes(1);
 	});
 });

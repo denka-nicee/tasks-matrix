@@ -316,6 +316,12 @@ function resolveTaskQuadrant(
 		now,
 		settings.urgentWithinDays,
 	);
+	// Авторежим показывает чистую автооценку; ручной квадрант остаётся в файле (§5.6 п. 3).
+	if (!settings.view.manualOrder) {
+		task.quadrant = auto;
+		task.quadrantSource = 'auto';
+		return;
+	}
 	const resolved = resolveQuadrant(auto, task.manualQuadrant);
 	task.quadrant = resolved.quadrant;
 	task.quadrantSource = resolved.source;

@@ -8,7 +8,7 @@
  */
 
 import { t } from '../i18n/index.js';
-import { bindDialog } from './overlay.js';
+import { bindDialog, bindVisualViewport } from './overlay.js';
 
 const PREFIX = 'task-matrix';
 const XHTML = 'http://www.w3.org/1999/xhtml';
@@ -64,9 +64,11 @@ export function promptText(options: PromptOptions): Promise<string | null> {
 
 		let closed = false;
 		let detach: () => void = () => undefined;
+		let unbindViewport: () => void = () => undefined;
 		function close(value: string | null): void {
 			if (closed) return;
 			closed = true;
+			unbindViewport();
 			detach();
 			overlay.remove();
 			resolve(value);
@@ -74,6 +76,7 @@ export function promptText(options: PromptOptions): Promise<string | null> {
 		// Ловушка Tab, Escape только для верхнего диалога, возврат фокуса
 		// инициатору (T023): prompt открывается поверх формы в том же стеке.
 		detach = bindDialog(doc, overlay, () => close(null));
+		unbindViewport = bindVisualViewport(overlay, form, doc);
 
 		form.addEventListener('submit', (event) => {
 			event.preventDefault();

@@ -12,7 +12,13 @@
 import type { Task } from '../model/types.js';
 import type { ViewState } from './state.js';
 import { isCompletedTab, isGroupedByDomain, isMatrix } from './state.js';
-import { renderTaskCard, type CardActions } from '../ui/task-card.js';
+import {
+	canDropOn,
+	hideDropGap,
+	renderTaskCard,
+	showDropGap,
+	type CardActions,
+} from '../ui/task-card.js';
 import { renderPanel, type PanelFilterOption, type PanelFilterOptions } from '../ui/panel.js';
 import { renderEmptyState, renderNoResultsState } from './empty-state.js';
 import {
@@ -130,16 +136,28 @@ function renderDropZone(
 		cls: `${PREFIX}-drop-zone`,
 		attr: { 'aria-hidden': 'true' },
 	});
+	const targetCard = (): HTMLElement | null =>
+		Array.from(container.querySelectorAll<HTMLElement>(`.${PREFIX}-card`)).find(
+			(card) => card.getAttribute('data-id') === target.id,
+		) ?? null;
 	zone.addEventListener('dragover', (event) => {
+		if (!canDropOn(zone)) return;
 		event.preventDefault();
+		const card = targetCard();
+		if (card) showDropGap(card, before);
 		zone.classList.add(`${PREFIX}-drop-zone--active`);
 	});
 	zone.addEventListener('dragleave', () => {
 		zone.classList.remove(`${PREFIX}-drop-zone--active`);
+		const card = targetCard();
+		if (card) hideDropGap(card);
 	});
 	zone.addEventListener('drop', (event) => {
+		if (!canDropOn(zone)) return;
 		event.preventDefault();
 		zone.classList.remove(`${PREFIX}-drop-zone--active`);
+		const card = targetCard();
+		if (card) hideDropGap(card);
 		const draggedId =
 			event.dataTransfer?.getData('application/x-task-matrix') ||
 			event.dataTransfer?.getData('text/plain');
@@ -175,7 +193,10 @@ function renderDomainBlock(
 	block.appendChild(title);
 	// Вложенный role="list" + присоединение к дереву до рендера: иначе
 	// closest('[role="list"]') в карточке не находит внешний список (T027-1).
-	const cards = createDiv({ cls: `${PREFIX}-domain-cards`, attr: { role: 'list' } });
+	const cards = createDiv({
+		cls: `${PREFIX}-domain-cards`,
+		attr: { role: 'list', 'data-drop-domain': domainId },
+	});
 	block.appendChild(cards);
 	container.appendChild(block);
 	renderCardSequence(cards, tasks, actions);
@@ -249,6 +270,40 @@ function renderMatrix(
 			quadrant.appendChild(cards);
 			renderCardSequence(cards, quadrantTasks, actions);
 		}
+		if (actions.onDropQuadrant) {
+			// Квадрант — цель перетаскивания: подсветка при наведении и drop на тело (§5.6).
+			const clearDrop = (): void => {
+				quadrant.classList.remove(`${PREFIX}-quadrant--drop-target`);
+			};
+			quadrant.addEventListener('dragover', (event) => {
+				event.preventDefault();
+				if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+				quadrant.classList.add(`${PREFIX}-quadrant--drop-target`);
+			});
+			quadrant.addEventListener('dragleave', (event) => {
+				const related = event.relatedTarget as Node | null;
+				if (related && quadrant.contains(related)) return;
+				clearDrop();
+			});
+			quadrant.addEventListener('drop', (event) => {
+				event.preventDefault();
+				clearDrop();
+				const target = event.target as HTMLElement | null;
+				// Карточки и зоны вставки обрабатывают свой drop сами (onDropTask).
+				if (
+					target &&
+					typeof target.closest === 'function' &&
+					target.closest('.task-matrix-card, .task-matrix-drop-zone')
+				) {
+					return;
+				}
+				const draggedId =
+					event.dataTransfer?.getData('application/x-task-matrix') ||
+					event.dataTransfer?.getData('text/plain');
+				if (!draggedId) return;
+				actions.onDropQuadrant?.(draggedId, id);
+			});
+		}
 		grid.appendChild(quadrant);
 	}
 	container.appendChild(grid);
@@ -308,9 +363,9 @@ export function resolveEffectiveFilter(
 	filter: FilterState,
 	dicts: FilterDictionaries = {},
 ): FilterState {
-	const inDict = (list: PanelFilterOption[] | undefined, value: string | null): string | null => {
-		if (value === null || list === undefined) return value;
-		return list.some((option) => option.id === value) ? value : null;
+	const inDict = (list: PanelFilterOption[] | undefined, values: string[]): string[] => {
+		if (list === undefined) return values.slice();
+		return values.filter((value) => list.some((option) => option.id === value));
 	};
 	return {
 		...filter,
@@ -330,11 +385,12 @@ export function renderDashboard(
 		cardActions?: DashboardActions;
 		/** Рендер вкладки «Завершённые» (модуль `completed-tab.ts`); второй аргумент — уже отфильтрованные задачи. */
 		completedRenderer?: (content: HTMLElement, tasks: Task[]) => void;
-		/** Фильтры панели развёрнуты на узком экране (по умолчанию свёрнуты). */
-		panelExpanded?: boolean;
 		/** Поиск и фильтры (§5.3–§5.4); без них поведение прежнее. */
 		filter?: FilterState;
 		filterOptions?: PanelFilterOptions;
+		/** Строка фильтров раскрыта (состояние вида, §5.8 п. 2). */
+		filtersOpen?: boolean;
+		onFiltersToggle?: (open: boolean) => void;
 		priorities?: PanelFilterOption[];
 		energies?: PanelFilterOption[];
 		domains?: PanelFilterOption[];
@@ -344,6 +400,12 @@ export function renderDashboard(
 		now?: Date;
 	},
 ): void {
+	// Прокрутка контейнера вида и содержимого переживает перерисовку (§5.10).
+	const previousContent = container.querySelector<HTMLElement>(`.${PREFIX}-content`);
+	const savedScrollTop = container.scrollTop;
+	const savedScrollLeft = container.scrollLeft;
+	const savedContentTop = previousContent?.scrollTop ?? 0;
+	const savedContentLeft = previousContent?.scrollLeft ?? 0;
 	container.replaceChildren();
 	const fragment = createFragment();
 	const rawActions = params.cardActions ?? {};
@@ -399,9 +461,17 @@ export function renderDashboard(
 			completed: applyFilter(params.tasks.filter(isDone)).length,
 		},
 		effectiveFilter
-			? { filter: effectiveFilter, priorities, energies, domains, onFilterChange, onFilterReset }
+			? {
+					filter: effectiveFilter,
+					priorities,
+					energies,
+					domains,
+					filtersOpen: params.filtersOpen,
+					onFiltersToggle: params.onFiltersToggle,
+					onFilterChange,
+					onFilterReset,
+				}
 			: undefined,
-		params.panelExpanded ?? false,
 	);
 	fragment.appendChild(panel);
 
@@ -448,4 +518,8 @@ export function renderDashboard(
 
 	fragment.appendChild(content);
 	container.appendChild(fragment);
+	container.scrollTop = savedScrollTop;
+	container.scrollLeft = savedScrollLeft;
+	content.scrollTop = savedContentTop;
+	content.scrollLeft = savedContentLeft;
 }

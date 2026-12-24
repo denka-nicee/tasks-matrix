@@ -14,20 +14,16 @@ let currentLocale: Locale = 'en';
 /**
  * Resolves the UI language.
  * `ru*` (and any string starting with "ru", case-insensitive) → ru, otherwise en.
- * An explicit `en`/`ru` setting overrides the detected language.
+ * The language comes from Obsidian `getLanguage()` (fallback `navigator.language`).
  */
-export function resolveLocale(
-	getLanguage: () => string,
-	setting: 'auto' | 'en' | 'ru',
-): Locale {
-	if (setting === 'en') return 'en';
-	if (setting === 'ru') return 'ru';
+export function resolveLocale(getLanguage: () => string): Locale {
 	return getLanguage().toLowerCase().startsWith('ru') ? 'ru' : 'en';
 }
 
 /**
- * Sets the active locale used by `t()`. Called once at startup and whenever
- * `settings.locale` changes (§7.11).
+ * Sets the active locale used by `t()`. Called at startup, on settings
+ * persist and when the view opens; the source is Obsidian's `getLanguage()`
+ * (§5.14 п. 5).
  */
 export function setLocale(locale: Locale): void {
 	currentLocale = locale;

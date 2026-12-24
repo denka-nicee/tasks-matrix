@@ -30,6 +30,10 @@ export interface CompletedTabActions {
 	onReturnToWork?: (task: Task) => void | Promise<void>;
 	onOpenLink?: (task: Task) => void;
 	onOpenSource?: (task: Task) => void;
+	priorities?: ReadonlyArray<{ id: string; label?: string }>;
+	energies?: ReadonlyArray<{ id: string; label?: string }>;
+	onPreview?: (task: Task, card: HTMLElement, event: MouseEvent) => void;
+	renderInlineMarkdown?: (markdown: string, el: HTMLElement, sourcePath: string) => void;
 }
 
 /** Идентификатор пункта списка для записи: `id` приоритетнее, иначе строка `line`. */
@@ -92,6 +96,10 @@ export function renderCompletedTab(
 			},
 			onOpenLink: actions.onOpenLink,
 			onOpenSource: actions.onOpenSource,
+			priorities: actions.priorities,
+			energies: actions.energies,
+			onPreview: actions.onPreview,
+			renderInlineMarkdown: actions.renderInlineMarkdown,
 		});
 	};
 
